@@ -101,7 +101,7 @@ html[data-layout="phone"] body { min-width: 0; }
 .phone-shell .send-button svg { display: none; }
 .phone-shell .emoji-picker { left: 8px; bottom: 100%; }
 .phone-new-messages { align-self: center; padding: 8px 14px; color: var(--primary); }
-html[data-layout="phone"] .modal { max-width: 100%; width: min(100%, 600px); top: calc(var(--phone-top, 0px) + var(--phone-height, 100dvh) - env(safe-area-inset-bottom)); bottom: auto; transform: translate(-50%, -100%); max-height: calc(var(--phone-height, 100dvh) - 12px); padding: 20px; border-radius: 22px 22px 0 0; }
+html[data-layout="phone"] .modal:where(:not(.image-viewer-dialog)) { max-width: 100%; width: min(100%, 600px); top: calc(var(--phone-top, 0px) + var(--phone-height, 100dvh) - env(safe-area-inset-bottom)); bottom: auto; transform: translate(-50%, -100%); max-height: calc(var(--phone-height, 100dvh) - 12px); padding: 20px; border-radius: 22px 22px 0 0; }
 html[data-layout="phone"] .number-modal {
   top: calc(var(--phone-top, 0px) + var(--phone-height, 100dvh) / 2);
   transform: translate(-50%, -50%);

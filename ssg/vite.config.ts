@@ -50,6 +50,8 @@ export default defineConfig(({ mode }) => {
         manifest: false,
         workbox: {
           cacheId: "hummingbird",
+          // The offline app shell includes a single JS bundle. Workbox measures its uncompressed size.
+          maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           // Control first-time visits too, while updated workers still wait for consent.
           clientsClaim: true,
           globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],

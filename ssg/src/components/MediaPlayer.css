@@ -10,6 +10,12 @@
   aspect-ratio: 16 / 9;
   --media-controls-before-start: visible;
 }
+.inline-media .video-skin:fullscreen {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
 @container media-root (max-width: 22rem) {
   .inline-media .audio-seek-button {
     display: none;

@@ -41,6 +41,98 @@ async function expectPlaying(media: Locator) {
   await expect.poll(() => media.evaluate((el: HTMLMediaElement) => !el.paused && el.currentTime > 0)).toBe(true);
 }
 
+test("图片预览铺满窗口，支持按钮缩放、鼠标和触屏手势", async ({ page, isMobile, context }) => {
+  const sample = await readFile(new URL("../../../app/icons/128x128@2x.png", import.meta.url));
+  await page.evaluate(async encoded => {
+    const { IndexedDBStorageAdapter } = await import("/src/core/storage.ts");
+    const store = new IndexedDBStorageAdapter();
+    const { peer } = (await store.getConversations()).find(c => c.peer.name === "影音测试")!;
+    const id = crypto.randomUUID();
+    const file = new File([Uint8Array.from(atob(encoded), c => c.charCodeAt(0))], "蜂鸟.png", { type: "image/png" });
+    await store.saveAttachment(id, file);
+    await store.saveMessage({ id, peerId: peer.id, senderId: peer.id, kind: "image", fileName: file.name,
+      mimeType: file.type, size: file.size, status: "delivered", createdAt: Date.now() });
+    await store.close();
+  }, sample.toString("base64"));
+  await page.reload();
+  const preview = page.getByRole("button", { name: "预览 蜂鸟.png" });
+  await preview.click();
+  const dialog = page.getByRole("dialog", { name: "蜂鸟.png" });
+  const image = dialog.getByRole("img", { name: "蜂鸟.png", exact: true });
+  await expect(image).toBeVisible();
+  const viewport = page.viewportSize()!;
+  expect(await dialog.boundingBox()).toEqual({ x: 0, y: 0, ...viewport });
+  await expect(dialog).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+  await expect(page.locator(".image-viewer-overlay")).toHaveCSS("background-color", "rgba(0, 0, 0, 0.9)");
+  const imageWidth = () => image.evaluate(el => el.getBoundingClientRect().width);
+  const fitted = await imageWidth();
+  const smaller = dialog.getByRole("button", { name: "缩小" });
+  await expect(smaller).toBeDisabled();
+  await dialog.getByRole("button", { name: "放大" }).click();
+  await expect.poll(imageWidth).toBeCloseTo(fitted * 2, 0);
+  await smaller.click();
+  await expect(smaller).toBeDisabled();
+  const x = viewport.width / 2, y = viewport.height / 2;
+  if (isMobile) {
+    await page.touchscreen.tap(x, y);
+    await page.touchscreen.tap(x, y);
+    await expect.poll(imageWidth).toBeCloseTo(fitted * 2, 0);
+    const touch = await context.newCDPSession(page);
+    const fingers = (offset: number) => [{ x: x - offset, y, id: 1 }, { x: x + offset, y, id: 2 }];
+    await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(35) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(50) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(80) });
+    await expect.poll(imageWidth).toBeGreaterThan(fitted * 2.5);
+    await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: fingers(35) });
+    await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await expect.poll(imageWidth).toBeCloseTo(fitted * 2, 0);
+    await capture(page, "phone-image-zoom.png");
+    await page.goBack();
+  } else {
+    await page.mouse.dblclick(x, y);
+    await expect.poll(imageWidth).toBeCloseTo(fitted * 2, 0);
+    await page.mouse.wheel(0, -500);
+    await expect.poll(imageWidth).toBeGreaterThan(viewport.height);
+    const imageTop = () => image.evaluate(el => el.getBoundingClientRect().top);
+    const top = await imageTop();
+    await page.mouse.down();
+    await page.mouse.move(x, y - 80, { steps: 8 });
+    await page.mouse.up();
+    await expect.poll(imageTop).toBeLessThan(top - 30);
+    const enlarged = await imageWidth();
+    await capture(page, "desktop-image-zoom.png");
+    await page.mouse.wheel(0, 50);
+    await expect.poll(imageWidth).toBeLessThan(enlarged);
+    await page.mouse.dblclick(x, y);
+    await expect(smaller).toBeDisabled();
+    await page.keyboard.press("Escape");
+  }
+  await expect(dialog).toBeHidden();
+  await preview.click();
+  await expect.poll(imageWidth).toBeCloseTo(fitted, 0);
+  await capture(page, isMobile ? "phone-image-fullscreen.png" : "desktop-image-fullscreen.png");
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  await expect(dialog).toBeHidden();
+});
+
+test("视频可从消息进入全屏并回到原来的播放位置", async ({ page }) => {
+  const log = page.getByRole("log");
+  await log.getByRole("button", { name: "播放 色彩样片.webm" }).click();
+  const video = log.locator("video");
+  await expectPlaying(video);
+  const original = await video.elementHandle();
+  const before = await video.evaluate((el: HTMLVideoElement) => el.currentTime);
+  await log.getByRole("button", { name: "全屏", exact: true }).click();
+  const fullscreen = page.locator(".video-skin:fullscreen");
+  await expect(fullscreen).toBeVisible();
+  expect(await fullscreen.boundingBox()).toEqual({ x: 0, y: 0, ...await page.evaluate(() => ({ width: innerWidth, height: innerHeight })) });
+  await capture(page, "video-fullscreen.png");
+  await fullscreen.getByRole("button", { name: "退出全屏" }).click();
+  await expect(fullscreen).toHaveCount(0);
+  await expectPlaying(video);
+  expect(await original!.evaluate((el: HTMLVideoElement, time) => el.isConnected && el.currentTime >= time, before)).toBe(true);
+});
+
 test("音视频点一次在消息内播放，切换聊天时关闭播放器和画中画", async ({ page, isMobile }) => {
   const log = page.getByRole("log");
   await log.getByRole("button", { name: "播放 午后.OGG" }).click();

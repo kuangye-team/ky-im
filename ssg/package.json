@@ -52,6 +52,7 @@
     "react-dom": "^19.2.0",
     "react-i18next": "^17.1.6",
     "react-router": "^7.18.5",
+    "react-zoom-pan-pinch": "^4.4.0",
     "uint8arraylist": "3.0.2"
   },
   "devDependencies": {

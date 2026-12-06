@@ -482,6 +482,8 @@ export const appEnglish: Record<string, string> = {
   聊天记录已删除: "Chat history deleted.",
   确认删除: "Delete",
   文件预览: "File preview",
+  放大: "Zoom in",
+  缩小: "Zoom out",
   查看全文: "Read more",
   消息全文: "Full message",
   复制全文: "Copy full message",
