@@ -68,11 +68,17 @@ export const CONNECTION_CONFIG = {
   offlineHeartbeatIntervalMs: Math.max(60_000, 2 * listHeartbeatIntervalMs),
   peerHeartbeatIntervalMs: 10_000, // 已打开的聊天通道双向探测。
   peerHeartbeatTimeoutMs: 8_000, // 单次探测等待；静默且无在途内容时重协商。
+  resumeProbeTimeoutMs: 2_000, // 返回前台时，优先复查空闲连接。
+  resumeMergeMs: 1_000, // 页面可见、定时器恢复和切网共用一轮探测。
+  maxPendingDials: 4, // 列表自动连接并发数。
   peerHeartbeatMissLimit: 3, // 连续三个探测周期未确认存活则离线，不限制发送。
   peerRetryMaxMs: 30_000, // 当前联系人的独立重试上限。
   maxRetainedPeers: 10, // 空闲业务连接的保留数。拨号与并发连接上限由 libp2p 管理。
   evictionRetryMs: 60_000,
   readyTimeoutMs: 25_000, // 等待设备 DataChannel 就绪的时限。
+  addressDialTimeoutMs: 16_000, // 网页单地址拨号，包括双方交换候选地址和认证。
+  iceGatherTimeoutMs: 4_000, // 每端等待首个可用候选或指定的 TURN 中继。
+  iceHostGraceMs: 800, // 已有本地地址时，给 STUN 留出响应时间。
   disconnectGraceMs: 8_000, // 短暂断网的恢复宽限时间。
   pollIntervalMs: 75, // 等待连接状态变化的轮询间隔。
   sendBufferHighBytes: 512 * 1024, // 发送缓冲高于此值时暂停读取下一块。
@@ -103,7 +109,9 @@ export const TRANSFER_CONFIG = {
   ackTimeoutMs: 30_000, // 等待对端确认已保存的时限。
   consentTimeoutMs: 5 * 60_000, // 等待接收方选择保存位置。
   streamWindowBytes: 1024 * 1024, // 流式发送最多领先落盘进度 1 MiB；接收端每约 1/4 窗口写入并补充额度。
-  maxIncomingFiles: 8, // 同时接收的附件数。
+  maxIncomingFiles: 8, // 本机同时接收的附件数，也是每台对端的并发发送上限。
+  busyRetryInitialMs: 1_000, // 对方接收名额已满时退避重试。
+  busyRetryMaxMs: 10_000,
   maxReservedBytes: 2 * MAX_BUFFERED_FILE_BYTES, // 接收缓存总预算；直接写入磁盘的文件只计一个窗口。
   maxFutureTimestampMs: 60_000, // 对端消息时间最多允许领先本机一分钟。
 } as const;
@@ -126,20 +134,12 @@ export const MAX_REMARK_LENGTH = 32;
 export const PROFILE_NAME_MAX_LENGTH = 32; // 编辑表单上限；协议上限为 48 个 Unicode 字符。
 export const PROFILE_BIO_MAX_LENGTH = 160;
 export const COMPOSER_MAX_LENGTH = 16_000; // 输入框字符上限；发送仍校验 UTF-8 字节数。
-export const PROFILE_AVATARS = [
-  "🌿",
-  "🪐",
-  "🐼",
-  "🦊",
-  "🐳",
-  "🍊",
-  "🌻",
-  "☕",
-  "🎧",
-  "🚀",
-  "🐈",
-  "🌈",
-] as const;
+export const AVATAR_FILES = new Map([
+  ["🌿", "sprig"], ["🪐", "planet"], ["🐼", "panda"], ["🦊", "fox"],
+  ["🐳", "whale"], ["🍊", "orange"], ["🌻", "sunflower"], ["☕", "coffee"],
+  ["🎧", "headphones"], ["🚀", "rocket"], ["🐈", "cat"], ["🌈", "rainbow"],
+]);
+export const PROFILE_AVATARS = [...AVATAR_FILES.keys()];
 export const PROFILE_COLORS = [
   "#7266ed",
   "#4d8dcd",
@@ -176,12 +176,12 @@ export const LOADING_CONFIG = {
     base: "var(--header-start)",
     blue: "var(--header-start)",
     sky: "var(--header-end)",
-    pattern: "#ffffff14",
-    ink: "#ffffff",
-    muted: "#ffffffe6",
-    accent: "#ffffff",
-    orbit: "#ffffff40",
-    surface: "#ffffff14",
+    pattern: "color-mix(in srgb, var(--primary) 8%, transparent)",
+    ink: "var(--text)",
+    muted: "var(--text-secondary)",
+    accent: "var(--primary)",
+    orbit: "var(--border)",
+    surface: "var(--surface)",
     "pattern-size": "26px",
     "spin-duration": "1.2s",
   },

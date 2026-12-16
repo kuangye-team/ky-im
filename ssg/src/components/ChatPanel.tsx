@@ -1,3 +1,8 @@
+import { deviceLabel } from "../core/profile";
+import { useTheme } from "../theme";
+import { ThemeImage, TideScene, themeBlob } from "./ThemeImage";
+import { stickerFile, stickers } from "../theme-art";
+import { ThemeSelector } from "./ThemeSelector";
 import { Modal } from "./Modal";
 import { PhoneActions } from "./PhoneActions";
 import { ContactFields } from "./ContactDetails";
@@ -70,6 +75,7 @@ export function ChatPanel({
   onForward: (message: Message) => void;
 }) {
   const { t } = useTranslation();
+  const { id: theme } = useTheme();
   const drafts = useSyncExternalStore(subscribeChatDrafts, getChatDrafts);
   const draft = drafts[peer.id] || "";
   const setDraft = (text: string) => setChatDraft(peer.id, text);
@@ -255,7 +261,27 @@ export function ChatPanel({
     }).catch(() => {});
     return () => { disposed = true; unlisten?.(); };
   }, [peer.id, canSend]);
+  const sendSticker = async (key: string) => {
+    setEmoji(false);
+    try {
+      const data = await themeBlob("mint", key);
+      sendFiles([new File([data], stickerFile(key), { type: "image/webp" })]);
+    } catch {
+      onNotice(t("贴纸加载失败，请重试"));
+    }
+  };
   const emojiPicker = <div className={phone ? "phone-emojis" : "emoji-picker"}>
+    {theme === "mint" && <div className="stickers">
+      <header>
+        <ThemeImage theme="mint" name="spark" />{t("薄荷贴纸")}
+        {!phone && <button className="icon-button" aria-label={t("关闭")} onClick={() => setEmoji(false)}><X size={16} /></button>}
+      </header>
+      {stickers.map(([key, label]) =>
+        <button key={key} type="button" disabled={!canSend} title={t(label)}
+          aria-label={t("发送贴纸 {{name}}", { name: t(label) })} onClick={() => void sendSticker(key)}>
+          <ThemeImage theme="mint" name={key} />
+        </button>)}
+    </div>}
             {[
               "👋",
               "😊",
@@ -324,6 +350,7 @@ export function ChatPanel({
           sendFiles(Array.from(e.dataTransfer.files));
       }}
     >
+      {theme === "tide" && <TideScene />}
       <div className="chat-heading">
         <button
           className="icon-button mobile-back"
@@ -340,13 +367,14 @@ export function ChatPanel({
             <span className={`status-dot ${online && snap.peerStates[peer.id] === "connected" ? "" : "offline"}`} />
             {online
               ? snap.peerStates[peer.id] === "connected"
-                ? t("在线 · 可以聊天了")
+                ? <><span>{t("在线 · 可以聊天了")}</span><span className="chat-device"> · {deviceLabel(peer)}</span></>
                 : t("正在连接…")
               : snap.peers.some((p) => p.id === peer.id)
                 ? t("离线 · 正在尝试重新连接")
                 : t("离线 · 仍可尝试发送")}
           </span>
         </div>
+        {phone && <ThemeSelector iconOnly />}
         {phone ? <button className="phone-chat-more" aria-label={t("聊天操作")} onClick={() => setSheet("chat")}><MoreHorizontal /></button> : <div className="chat-heading-actions">
           <button className="icon-button" aria-label={t("查看连接日志")} title={t("查看连接日志")} onClick={() => setShowLogs(true)}><ScrollText size={19} /></button>
           <button
@@ -363,6 +391,7 @@ export function ChatPanel({
           >
             <Info size={19} />
           </button>
+          <ThemeSelector iconOnly />
         </div>}
       </div>
       {phone && sheet === "chat" && <PhoneActions showChevrons title={t("聊天操作")} close={() => setSheet(null)} actions={[
@@ -495,10 +524,6 @@ export function ChatPanel({
               <FolderOpen size={20} />
             </button>
           </div>
-          <span>
-            <ShieldCheck size={12} />
-            {t("私密高速传输")}
-          </span>
         </div>}
         {preparing && (
           <div className="folder-preparation" role="status">
@@ -598,7 +623,6 @@ export function ChatPanel({
           }}
         />
         <div className="composer-bottom">
-          <span>{t("Enter 发送 · Shift + Enter 换行")}</span>
           <button
             className="send-button"
             aria-label={t("发送消息")}

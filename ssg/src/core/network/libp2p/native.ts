@@ -256,7 +256,7 @@ export class NativePeerNode implements TransportAdapter {
           await this.call({ op: "relay_dial", token: event.token, address: event.address });
           return;
         }
-        const signal = AbortSignal.timeout(25000);
+        const signal = AbortSignal.timeout(CONNECTION_CONFIG.readyTimeoutMs);
         const peer = targetPeer(address);
         const session = isRtc ? rtcSession(event.address!) : undefined;
         try {

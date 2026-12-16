@@ -26,6 +26,9 @@ export type IncomingTransfer = {
   folder?: FolderReceiver;
 };
 export type OutgoingTransfer = {
+  /** Present only while waiting for a local file slot, before any offer is sent. */
+  dequeue?: () => void;
+  receiverBusy?: boolean;
   trace?: FileTrace;
   native?: FileTaskExecutor;
   resumeOffered?: boolean;

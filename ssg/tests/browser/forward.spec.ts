@@ -10,11 +10,11 @@ import {
 } from "./helpers";
 
 async function forwardMessage(page: Page, content: string, recipient: string) {
-  await page
-    .locator(".message-row")
-    .filter({ hasText: content })
-    .getByRole("button", { name: "转发消息", exact: true })
-    .click();
+  const row = page.locator(".message-row").filter({ hasText: content });
+  const phone = page.viewportSize()!.width < 600;
+  if (phone) await row.getByRole("button", { name: "消息操作", exact: true }).click();
+  const actions = phone ? page.getByRole("dialog", { name: "消息操作" }) : row;
+  await actions.getByRole("button", { name: "转发消息", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "转发消息", exact: true });
   await expect(dialog).toContainText(content);
   await expect(
@@ -23,16 +23,11 @@ async function forwardMessage(page: Page, content: string, recipient: string) {
   await dialog
     .getByRole("textbox", { name: "搜索转发联系人", exact: true })
     .fill(recipient);
-  await dialog
-    .getByRole("button", { name: `选择 ${recipient}`, exact: true })
-    .click();
+  const target = dialog.getByRole("button", { name: `选择 ${recipient}`, exact: true });
+  await expect(target.locator(".avatar-art")).toHaveAttribute("src", /^blob:/);
+  await target.click();
   await expectNoHorizontalOverflow(page);
-  await capture(
-    page,
-    page.viewportSize()!.width < 600
-      ? "mobile-forward.png"
-      : "desktop-forward.png",
-  );
+  await capture(page, phone ? "mobile-forward.png" : "desktop-forward.png");
   await dialog.getByRole("button", { name: "确认转发", exact: true }).click();
   await expect(dialog).toBeHidden();
 }

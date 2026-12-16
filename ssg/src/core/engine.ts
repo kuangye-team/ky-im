@@ -419,6 +419,9 @@ export class ChatEngine {
   setVisibleConversation(peerId: string | null) {
     void this.history.setVisiblePeer(peerId).catch(error => this.showError(error));
   }
+  setPeerList(peers: Profile[]) {
+    this.connections.setPeerList(peers);
+  }
   async selectPeer(peer: Profile) {
     this.connections.focus(peer);
     await this.history.openConversation(peer);

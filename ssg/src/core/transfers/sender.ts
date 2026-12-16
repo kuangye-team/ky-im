@@ -2,7 +2,7 @@ import { MAX_TRANSFER_SIZE, TRANSFER_CONFIG } from "../../config";
 import { runtimeLog } from "../../runtime-logs";
 import { CAP, commonCapabilities, CompatibilityError, requireCapabilities } from "../capabilities";
 import { compressFolder, inspectFolder, type FolderProgress, type FolderSelection, type ReadFolder } from "../folders";
-import { MAX_BUFFERED_FILE_BYTES, MAX_TEXT_BYTES, newId } from "../protocol";
+import { MAX_BUFFERED_FILE_BYTES, MAX_TEXT_BYTES, newId, type ControlPacket } from "../protocol";
 import type { AttachmentSource, FolderDestination, Message } from "../types";
 import { BrowserTransferBackend } from "./browser";
 import type { TransferExecution } from "./execution";
@@ -16,7 +16,9 @@ export class TransferSender {
   private readonly browser: BrowserTransferBackend;
   private readonly native: NativeTransferBackend;
 
-  constructor(private readonly context: TransferExecution & { outgoing: Map<string, OutgoingTransfer> }) {
+  constructor(private readonly context: TransferExecution & {
+    register(task: OutgoingTransfer): Promise<void> | undefined;
+  }) {
     this.browser = new BrowserTransferBackend(context);
     this.native = new NativeTransferBackend(context);
   }
@@ -42,6 +44,7 @@ export class TransferSender {
         if (!source) throw new Error("这条消息已被删除，无法转发");
         if (source.kind === "text") return { source };
         if (
+          source.status === "queued" ||
           source.status === "sending" ||
           source.status === "awaiting-acceptance"
         )
@@ -112,7 +115,7 @@ export class TransferSender {
       peerId,
       detail: message.id,
     });
-    this.context.outgoing.set(message.id, { peerId, message });
+    this.context.register({ peerId, message });
     try {
       await this.host.history.recordMessage(message);
       const { channel } = await this.host.readyChannel(peerId);
@@ -179,6 +182,55 @@ export class TransferSender {
     }
   }
 
+  /** Register synchronously so later batches share the same slots. Waiting tasks
+   * have a cancellable history row, but no channel, file reader or consent timer. */
+  private async offer(task: OutgoingTransfer, packet: Extract<ControlPacket, { type: "file-start" | "folder-start" }>) {
+    const { message, peerId } = task;
+    const { id } = message;
+    const active = () => this.context.outgoing.get(id) === task;
+    const waiting = this.context.register(task);
+    this.context.progress(id, 0);
+    if (waiting) {
+      await this.host.history.recordMessage({ ...message, status: "queued" });
+      await waiting;
+    }
+
+    let delay: number = TRANSFER_CONFIG.busyRetryInitialMs;
+    let deadline: number | undefined;
+    while (active()) {
+      await this.host.history.recordMessage({ ...message });
+      if (!active()) return;
+      const { channel, link } = await this.host.readyChannel(peerId);
+      if (!active()) return;
+      const local = this.host.getRuntimeInfo();
+      requireCapabilities(local, link.profile, [message.folder ? CAP.folder : CAP.file]);
+      task.resumeOffered = commonCapabilities(local, link.profile).includes(message.folder ? CAP.folderResume : CAP.resume);
+      deadline ??= Date.now() + TRANSFER_CONFIG.consentTimeoutMs;
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new Error("接收任务过多，请稍后重试");
+      task.channel = channel;
+      task.receiverBusy = false;
+      this.context.sendControl(channel, packet);
+      await this.context.waitForTransfer(id, t => !!t.accepted || !!t.receiverBusy, remaining,
+        message.folder ? "对方未确认接收，请重新发送" : "对方未确认接收，请确认双方已更新并重新发送");
+      if (!active()) return;
+      if (task.accepted) return channel;
+
+      // Other devices can occupy the receiver's shared capacity. Retry only
+      // an explicit busy response, with the same ID and a bounded deadline.
+      task.channel = undefined;
+      await this.host.history.recordMessage({ ...message, status: "queued" });
+      if (!active()) return;
+      if (Date.now() + delay >= deadline) throw new Error("接收任务过多，请稍后重试");
+      await new Promise<void>(resolve => {
+        task.interrupt = resolve;
+        task.timer = setTimeout(resolve, delay);
+      });
+      task.interrupt = undefined;
+      delay = Math.min(delay * 2, TRANSFER_CONFIG.busyRetryMaxMs);
+    }
+  }
+
   private async sendDirectory(
     folder: FolderSelection,
     stats: ReturnType<typeof inspectFolder>,
@@ -201,23 +253,10 @@ export class TransferSender {
       },
     };
     const outgoing: OutgoingTransfer = { peerId, message };
-    this.context.outgoing.set(message.id, outgoing);
     let localFolder: FolderDestination | undefined;
     let saved = false;
     try {
-      await this.host.history.recordMessage(message);
-      if (!this.context.outgoing.has(message.id)) return false;
-      this.context.progress(message.id, 0);
-      const { channel, link } = await this.host.readyChannel(peerId);
-      const check = () => {
-        if (this.context.outgoing.get(message.id) !== outgoing)
-          throw new Error(outgoing.failureReason || "文件传输已取消");
-      };
-      check();
-      requireCapabilities(this.host.getRuntimeInfo(), link.profile, [CAP.folder]);
-      outgoing.channel = channel;
-      outgoing.resumeOffered = commonCapabilities(this.host.getRuntimeInfo(), link.profile).includes(CAP.folderResume);
-      this.context.sendControl(channel, {
+      const channel = await this.offer(outgoing, {
         type: "folder-start",
         id: message.id,
         fileName: folder.name,
@@ -226,12 +265,11 @@ export class TransferSender {
         directoryCount: stats.directoryCount,
         createdAt: message.createdAt,
       });
-      await this.context.waitForTransfer(
-        message.id,
-        (t) => !!t.accepted,
-        TRANSFER_CONFIG.consentTimeoutMs,
-        "对方未确认接收，请重新发送",
-      );
+      if (!channel || !this.context.outgoing.has(message.id)) return false;
+      const check = () => {
+        if (this.context.outgoing.get(message.id) !== outgoing)
+          throw new Error(outgoing.failureReason || "文件传输已取消");
+      };
       if (!channel.fileTasks && this.host.storage.createFolderDestination) {
         localFolder = await this.host.storage.createFolderDestination(message);
         check();
@@ -282,7 +320,7 @@ export class TransferSender {
       this.host.showError(error);
       throw error;
     }
-    // Publish every request immediately; each file waits for its own consent.
+    // Show the entire selection immediately. Only admitted tasks contact the peer.
     const sent = await Promise.all(
       files.map((file) => this.sendAttachment(file, peerId, kind)),
     );
@@ -320,19 +358,9 @@ export class TransferSender {
       peerId,
       detail: message.id,
     });
-    this.context.outgoing.set(message.id, { peerId, message });
-    this.context.progress(message.id, 0);
+    const outgoing: OutgoingTransfer = { peerId, message };
     try {
-      await this.host.history.recordMessage(message);
-      if (!this.context.outgoing.has(message.id)) return false;
-      this.context.progress(message.id, 0);
-      const { channel, link } = await this.host.readyChannel(peerId);
-      if (!this.context.outgoing.has(message.id)) return false;
-      requireCapabilities(this.host.getRuntimeInfo(), link.profile, [CAP.file]);
-      const resumable = commonCapabilities(this.host.getRuntimeInfo(), link.profile).includes(CAP.resume);
-      this.context.outgoing.get(message.id)!.channel = channel;
-      this.context.outgoing.get(message.id)!.resumeOffered = resumable;
-      this.context.sendControl(channel, {
+      const channel = await this.offer(outgoing, {
         type: "file-start",
         id: message.id,
         kind: message.kind as "image" | "file",
@@ -341,14 +369,7 @@ export class TransferSender {
         size: file.size,
         createdAt: message.createdAt,
       });
-      await this.context.waitForTransfer(
-        message.id,
-        (transfer) => !!transfer.accepted,
-        TRANSFER_CONFIG.consentTimeoutMs,
-        "对方未确认接收，请确认双方已更新并重新发送",
-      );
-      const outgoing = this.context.outgoing.get(message.id);
-      if (!outgoing) return false;
+      if (!channel || !this.context.outgoing.has(message.id)) return false;
       return await (channel.fileTasks ? this.native : this.browser).send(file, outgoing, channel, external);
     } catch (error) {
       await this.context.failOutgoing(message.id, errorMessage(error));

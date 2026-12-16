@@ -7,7 +7,7 @@ test("路径支持直接打开和刷新", async ({ page }) => {
     ["/nearby", "在线的朋友", "在线设备"],
     ["/history", "聊天记录", "聊天记录"],
     ["/storage", "存储管理", "存储管理"],
-    ["/settings", "系统配置", "系统配置"],
+    ["/settings", "系统设置", "系统设置"],
     ["/licenses", "开源许可", "开源许可"],
     ["/privacy", "隐私协议", "隐私协议"],
   ]) {
@@ -31,7 +31,12 @@ test("站内链接保留当前页面会话，支持前进后退与返回聊天",
   await page.evaluate(() => {
     document.documentElement.dataset.navigationProbe = "active";
   });
-  await page.getByRole("link", { name: "隐私协议", exact: true }).click();
+  await expect(page.locator(".sidebar").getByRole("link", { name: /隐私协议|开源许可/ })).toHaveCount(0);
+  const help = page.getByRole("button", { name: "帮助与关于", exact: true });
+  const about = page.getByRole("dialog", { name: "关于蜂鸟" });
+  await help.click();
+  await about.getByRole("link", { name: "隐私协议", exact: true }).click();
+  await expect(about).toBeHidden();
   await expect(page).toHaveURL(/\/privacy$/);
   await expect(page).toHaveTitle("隐私协议 · 蜂鸟");
   await expect(page.getByRole("heading", { name: "隐私协议", exact: true }))
@@ -47,7 +52,9 @@ test("站内链接保留当前页面会话，支持前进后退与返回聊天",
   await expect(page.getByRole("heading", { name: "聊天记录", exact: true }))
     .toBeVisible();
   await expect(page).toHaveTitle("聊天记录 · 蜂鸟");
-  await page.getByRole("link", { name: "开源许可", exact: true }).click();
+  await help.click();
+  await about.getByRole("link", { name: "开源许可", exact: true }).click();
+  await expect(about).toBeHidden();
   await expect(page).toHaveURL(/\/licenses$/);
   await expect(page.locator(".license-card").first()).toBeVisible();
   await page.locator(".legal-endnote").click();

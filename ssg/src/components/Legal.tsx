@@ -71,16 +71,10 @@ function ExternalLinkTo({
   );
 }
 
-export function LegalLinks({
-  current,
-  className,
-}: {
-  current?: string;
-  className?: string;
-}) {
+export function LegalLinks({ current }: { current: string }) {
   const { t } = useTranslation();
   return (
-    <nav className={`legal-nav ${className || ""}`} aria-label={t("网站说明")}>
+    <nav className="legal-nav" aria-label={t("网站说明")}>
       <Link
         to="/licenses"
         aria-label={t("开源许可")}

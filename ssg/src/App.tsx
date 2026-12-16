@@ -6,7 +6,7 @@ import { handleExternalLinkClick } from "./external-links";
 import { DesktopVersion } from "./components/DesktopVersion";
 import { AndroidVersion } from "./components/AndroidVersion";
 import { useTranslation } from "react-i18next";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { i18n } from "./i18n";
 import { LanguageSelector } from "./components/LanguageSelector";
 import { ThemeSelector } from "./components/ThemeSelector";
@@ -19,10 +19,8 @@ import {
   Menu,
   ArrowRight,
   ArrowUpRight,
-  ChevronDown,
-  CircleHelp,
+  PanelLeftOpen,
   ExternalLink,
-  FileText,
   HardDrive,
   Info,
   LoaderCircle,
@@ -31,9 +29,7 @@ import {
   Radio,
   RefreshCw,
   Search,
-  Settings,
   ShieldCheck,
-  Sparkles,
   Trash2,
   Users,
   Wifi,
@@ -54,14 +50,14 @@ import { HistoryPage } from "./components/HistoryPage";
 import { SystemSettings } from "./components/SystemSettings";
 import { StoragePage } from "./components/StoragePage";
 import { ForwardMessageModal } from "./components/ForwardMessageModal";
-import { MyStatus } from "./components/MyStatus";
 import { download as saveBlob } from "./components/fileDownloads";
 import { LegalLinks, LicensesPage, PrivacyPage } from "./components/Legal";
 import { UpdateBanner } from "./components/UpdateBanner";
 import { DesktopUpdateDialog } from "./components/DesktopUpdateDialog";
 import { isDesktop } from "./core/network/settings";
 import { Avatar, DeviceIcon, peerName } from "./components/Avatar";
-import { messageTime } from "./components/messageTime";
+import { Sidebar } from "./components/Sidebar";
+import { ConversationRows, ConversationTabs } from "./components/ConversationRows";
 import { ContactDetails, SharedFiles } from "./components/ContactDetails";
 import { Welcome } from "./components/Welcome";
 import { ChatPanel } from "./components/ChatPanel";
@@ -92,7 +88,7 @@ const pageNames: Record<View, string> = {
   nearby: "在线设备",
   history: "聊天记录",
   storage: "存储管理",
-  settings: "系统配置",
+  settings: "系统设置",
   licenses: "开源许可",
   privacy: "隐私协议",
 };
@@ -121,7 +117,8 @@ export function App({ engine }: { engine: ChatEngine }) {
   const pageTitle = t((phone ? phonePageNames : pageNames)[view]);
   const desktopProfile = !phone && view === "me";
   const setView = (next: View) => {
-    const path = next === "chat" ? "/" : `/${next}`;
+    const resume = next === "chat" && view !== "chat" && layout === "desktop" && activePeer;
+    const path = resume ? "/?chat=" + encodeURIComponent(resume.id) : next === "chat" ? "/" : `/${next}`;
     setDrawer(false);
     if (location.pathname !== path || location.search) void navigate(path, { replace: !!window.history.state?.phoneOverlay });
   };
@@ -130,7 +127,21 @@ export function App({ engine }: { engine: ChatEngine }) {
   const [modal, setModal] = useState<
     "profile" | "invite" | "help" | "clear" | "delete" | "contact" | null
   >(null);
-  const [details, setDetails] = useState(true);
+  const [details, setDetails] = useState(false);
+  const [folded, setFolded] = useState(false);
+  const searchInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (phone || view !== "chat") return;
+    function focusSearch(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" &&
+          !document.querySelector('[role="dialog"]') && searchInput.current?.offsetWidth) {
+        event.preventDefault();
+        searchInput.current.focus();
+      }
+    }
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
+  }, [phone, view]);
   const mobileChat = !!chatId;
   const back = (fallback: string) => {
     if (location.state?.parent) void navigate(-1);
@@ -173,14 +184,16 @@ export function App({ engine }: { engine: ChatEngine }) {
   const [fileToOpen, requestOpen] = useState<AttachmentToOpen | null>(null);
   const attachmentActions = useMemo(() => ({ preview, setPreview, requestOpen }), [preview]);
   const workspaceRef = useRef<HTMLElement>(null);
+  const legalPage = view === "licenses" || view === "privacy";
+  const focusPageTitle = () => workspaceRef.current?.querySelector<HTMLElement>("h1")?.focus();
   useEffect(() => {
     setModal(null);
+    setDrawer(false);
   }, [location.key]);
   useLayoutEffect(() => {
     workspaceRef.current?.scrollTo(0, phone ? scrollPositions.current.get(location.key) || 0 : 0);
-    if (view === "licenses" || view === "privacy")
-      workspaceRef.current?.querySelector<HTMLElement>("h1")?.focus();
-  }, [view, location.key, phone]);
+    if (legalPage) focusPageTitle();
+  }, [legalPage, location.key, phone]);
   const activePeer =
     snap.peers.find((p) => p.id === snap.activePeerId) ||
     snap.conversations.find((c) => c.peer.id === snap.activePeerId)?.peer;
@@ -192,7 +205,7 @@ export function App({ engine }: { engine: ChatEngine }) {
     restoredChat.current = chatId;
     if (engine.getSnapshot().activePeerId !== chatId) void engine.selectPeer(routedPeer).catch(() => {});
   }, [engine, chatId, routedPeer, view]);
-  const readingChat = view === "chat" && (chatId ? chatId === activePeer?.id : layout === "desktop");
+  const readingChat = view === "chat" && !!chatId && chatId === activePeer?.id;
   const shownPeer = readingChat && !(phone && modal === "contact") ? activePeer?.id : null;
   useLayoutEffect(() => {
     const update = () => engine.setVisibleConversation(document.hidden ? null : shownPeer ?? null);
@@ -250,149 +263,56 @@ export function App({ engine }: { engine: ChatEngine }) {
     void navigate("/?chat=" + encodeURIComponent(peer.id), { state: { parent: location.pathname } });
   };
   const openConnection = (number = false) => {
-    setInviteMode(phone ? (number ? "number" : "share") : "both");
+    setInviteMode(number ? "number" : phone ? "share" : "both");
     setModal("invite");
   };
   const onlinePeers = snap.peers.filter((peer) => isPeerOnline(snap, peer.id));
   const chatPeers = new Map(snap.conversations.map(({ peer }) => [peer.id, peer]));
   for (const peer of snap.peers) chatPeers.set(peer.id, peer);
-  const peers = !phone && listTab === "online" ? onlinePeers : [...chatPeers.values()];
+  const peers = listTab === "online" ? onlinePeers : [...chatPeers.values()];
   const visiblePeers = peers.filter((p) =>
     `${peerName(p, snap)} ${p.name} ${p.bio} ${deviceLabel(p)} ${p.numericId || ""}`
       .toLowerCase()
       .includes(filter.trim().toLowerCase()),
   );
+  useLayoutEffect(() => {
+    if (view === "nearby") engine.setPeerList(phone ? onlinePeers : snap.peers);
+    else engine.setPeerList(view === "chat" && !(phone && chatId) ? visiblePeers : []);
+  }, [engine, view, phone, chatId, visiblePeers, onlinePeers, snap.peers]);
   const connected = snap.status === "connected";
   const unread = snap.conversations.reduce((sum, c) => sum + c.unread, 0);
   useEffect(() => {
     document.title = `${pageTitle} · ${t("蜂鸟")}`;
   }, [t, pageTitle]);
+  const showChat = readingChat || (desktopProfile && !!activePeer);
+  const tabs = <ConversationTabs tab={listTab} count={onlinePeers.length} onChange={setListTab} />;
   return (
     <AttachmentActionsContext.Provider value={attachmentActions}>
     <div className={phone ? "phone-shell" : "app-shell"}
       onClickCapture={(event) => handleExternalLinkClick(event, () => notify("链接暂时无法打开，请稍后重试。"))}
       onAuxClickCapture={(event) => handleExternalLinkClick(event, () => notify("链接暂时无法打开，请稍后重试。"))}>
-      {!phone && <header className="topbar">
-        <button className="tablet-menu icon-button" aria-label={t("主导航")} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><Menu /></button>
-        <Link className="brand" to="/" aria-label={t("蜂鸟首页")}>
-          <span className="brand-mark">
-            <span className="hummingbird-logo" aria-hidden="true" />
-          </span>
-          <span>{t("蜂鸟")}</span>
-        </Link>
-        <div className="top-tagline">{t("轻快连接，自在分享。")}</div>
-        <div className="top-actions">
-          <ThemeSelector />
-          <LanguageSelector />
-          <MyStatus snap={snap} engine={engine} />
-          <ClientAccess onNotice={notify} />
-          <button
-            className="icon-button about-trigger"
-            aria-label={t("关于本站")}
-            title={t("关于本站")}
-            aria-haspopup="dialog"
-            onClick={() => setModal("help")}
-          >
-            <CircleHelp size={21} aria-hidden="true" />
-          </button>
-        </div>
-      </header>}
       <UpdateBanner engine={engine} compact={layout !== "desktop" && !isDesktop()} />
       <RefreshGuard engine={engine} />
       {isDesktop() && <DesktopUpdateDialog />}
-      <div className={phone ? "phone-layout" : "app-layout"}>
-        {!phone && <aside className={`sidebar ${drawer ? "tablet-open" : ""}`}>
-          <button
-            className="my-profile"
-            onClick={() => setModal("profile")}
-            aria-label={t("个人资料")}
-          >
-            <div className="profile-ring">
-              <Avatar peer={snap.profile} size="avatar-xl" online={connected} />
-            </div>
-            <strong data-label={t("我的")}>{snap.profile.name}</strong>
-            <span className="profile-number">
-              {t("蜂鸟号")} {snap.profile.numericId || "—"}
-            </span>
-            <span>{snap.profile.bio || t("给今天的自己打个招呼")}</span>
-            <span className="my-device">
-              <DeviceIcon peer={snap.profile} />
-              {deviceLabel(snap.profile)}
-              <ChevronDown size={12} />
-            </span>
-          </button>
-          <nav className="main-nav" aria-label={t("主导航")}>
-            <button
-              className={view === "chat" ? "active" : ""}
-              aria-label={t("聊天消息")}
-              onClick={() => {
-                setView("chat");
-
-              }}
-            >
-              <MessageCircle size={20} />
-              <span>{t("聊天消息")}</span>
-              {unread > 0 && <b>{unread}</b>}
-              <i />
-            </button>
-            <button
-              className={view === "nearby" ? "active" : ""}
-              onClick={() => setView("nearby")}
-              aria-label={t("在线设备")}
-            >
-              <Users size={20} />
-              <span>{t("在线设备")}</span>
-              <small>{onlinePeers.length}</small>
-              <i />
-            </button>
-            <button
-              className={view === "history" ? "active" : ""}
-              aria-label={t("聊天记录")}
-              onClick={() => setView("history")}
-            >
-              <FileText size={20} />
-              <span>{t("聊天记录")}</span>
-              <i />
-            </button>
-            <button
-              className={view === "storage" ? "active" : ""}
-              aria-label={t("存储管理")}
-              onClick={() => setView("storage")}
-            >
-              <HardDrive size={20} />
-              <span>{t("存储管理")}</span>
-              <i />
-            </button>
-            <button
-              className={view === "settings" ? "active" : ""}
-              aria-label={t("系统配置")}
-              onClick={() => setView("settings")}
-            >
-              <Settings size={20} />
-              <span>{t("系统配置")}</span>
-              <i />
-            </button>
-          </nav>
-          <div className="sidebar-bottom">
-            <div className="sidebar-note">
-              <span className="little-spark">
-                <Sparkles size={16} aria-hidden="true" />
-              </span>
-              <strong>{t("近在咫尺，自在分享")}</strong>
-              <p>
-                {t("无需注册，没有复杂步骤。")}
-                <br />
-                {t("打开蜂鸟，让分享轻盈一点。")}
-              </p>
-              <LegalLinks current={view} className="sidebar-legal-links" />
-            </div>
-          </div>
-        </aside>}
+      <div className={phone ? "phone-layout" : "app-layout"} data-folded={folded}>
+        {!phone && <>
+          <Sidebar engine={engine} snap={snap} view={view} count={onlinePeers.length} unread={unread}
+            drawer={drawer} folded={folded} onFold={() => setFolded(!folded)} onView={setView}
+            onProfile={() => setModal("profile")} onAbout={() => setModal("help")} />
+          {(!showChat || layout === "compact-desktop") &&
+            <header className={view === "chat" || desktopProfile ? "top-actions over-welcome" : "top-actions"}>
+              <button className="tablet-menu icon-button" aria-label={t("主导航")} aria-expanded={drawer} onClick={() => setDrawer(!drawer)}><Menu /></button>
+              <ThemeSelector />
+              <LanguageSelector />
+              <span className="tool-separator" />
+              <ClientAccess onNotice={notify} />
+            </header>}
+        </>}
         {!phone && drawer && <button className="tablet-scrim" aria-label={t("关闭")} onClick={() => setDrawer(false)} />}
         <main
           ref={workspaceRef}
           onScroll={e => { if (phone) scrollPositions.current.set(location.key, e.currentTarget.scrollTop); }}
-          className={phone ? "phone-workspace" : `workspace ${view !== "chat" ? "workspace-full" : ""} ${mobileChat ? "mobile-chat" : ""}`}
+          className={phone ? "phone-workspace" : `workspace ${view !== "chat" && !desktopProfile ? "workspace-full" : ""} ${mobileChat ? "mobile-chat" : ""}`}
         >
           {showBackbar && <header className="phone-backbar">
             <button aria-label={t(peerSubpage ? "返回聊天" : "返回我的")} onClick={() => back(subpageParent)}><ArrowLeft aria-hidden="true" /></button>
@@ -413,16 +333,16 @@ export function App({ engine }: { engine: ChatEngine }) {
               onDelete={requestDelete} onForward={setForwardTarget} onNotice={notify} />
           </section>
           : phone && view === "me" ? <PhoneMe engine={engine} snap={snap} about={() => setModal("help")} notice={notify} />
-          : phone && view === "chat" && !chatId ? <PhoneMessages peers={visiblePeers} hasPeers={peers.length > 0} engine={engine} snap={snap} open={selectPeer} filter={filter} setFilter={setFilter} onInvite={() => openConnection()} onNotice={notify} />
+          : phone && view === "chat" && !chatId ? <PhoneMessages tabs={tabs} peers={visiblePeers} hasPeers={chatPeers.size > 0 || listTab === "online"} engine={engine} snap={snap} open={selectPeer} filter={filter} setFilter={setFilter} onInvite={() => openConnection()} onNotice={notify} />
           : phone && view === "nearby" ? <PhoneDevices engine={engine} snap={snap} open={selectPeer} invite={openConnection} onNotice={notify} />
           : view === "chat" || desktopProfile ? (
             <>
               {!phone && <section className="conversation-list">
                 <div className="list-heading">
-                  <h1>
-                    {t("消息")}
-                    <span>{peers.length.toString().padStart(2, "0")}</span>
-                  </h1>
+                  {folded && <button className="icon-button expand-button" title={t("展开侧栏")} aria-label={t("展开侧栏")} onClick={() => setFolded(false)}>
+                    <PanelLeftOpen size={18} />
+                  </button>}
+                  <h1>{t("消息")}</h1>
                   <button
                     className="icon-button new-chat"
                     aria-label={t("邀请朋友")}
@@ -435,11 +355,13 @@ export function App({ engine }: { engine: ChatEngine }) {
                 <div className="search-field">
                   <Search size={16} />
                   <input
+                    ref={searchInput}
                     placeholder={t("搜索联系人")}
                     aria-label={t("搜索联系人")}
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                   />
+                  {!filter && <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}
                   {filter && (
                     <button
                       className="icon-button"
@@ -450,65 +372,9 @@ export function App({ engine }: { engine: ChatEngine }) {
                     </button>
                   )}
                 </div>
-                <div className="list-tabs">
-                  <button
-                    className={listTab === "recent" ? "active" : ""}
-                    onClick={() => setListTab("recent")}
-                    aria-label={t("最近聊天")}
-                  >
-                    <MessageCircle size={14} aria-hidden="true" />
-                    {t("最近聊天")}
-                  </button>
-                  <button
-                    className={listTab === "online" ? "active" : ""}
-                    onClick={() => setListTab("online")}
-                  >
-                    <Users size={14} aria-hidden="true" />
-                    {t("在线")}
-                    <span>{onlinePeers.length}</span>
-                  </button>
-                </div>
+                {tabs}
                 <div className="peer-list">
-                  {visiblePeers.map((peer) => {
-                    const conversation = snap.conversations.find(
-                      (c) => c.peer.id === peer.id,
-                    );
-                    const online = isPeerOnline(snap, peer.id);
-                    return (
-                      <button
-                        key={peer.id}
-                        className={`peer-row ${snap.activePeerId === peer.id ? "selected" : ""}`}
-                        onClick={() => selectPeer(peer)}
-                        aria-label={t("与 {{value}} 聊天", {
-                          value: peerName(peer, snap),
-                        })}
-                      >
-                        <Avatar peer={peer} online={online} />
-                        <div className="peer-copy">
-                          <div>
-                            <strong title={peer.name}>
-                              {peerName(peer, snap)}
-                            </strong>
-                            <time>
-                              {conversation
-                                ? messageTime(conversation.updatedAt)
-                                : t(online ? snap.peerStates[peer.id] === "connected" ? "在线" : "已发现" : "离线")}
-                            </time>
-                          </div>
-                          <p>
-                            {online ? peer.bio || t("在附近，打个招呼吧") : t("离线") }
-                          </p>
-                          <span>
-                            <DeviceIcon peer={peer} size={12} />
-                            {deviceLabel(peer)}
-                          </span>
-                        </div>
-                        {!!conversation?.unread && (
-                          <b className="unread">{conversation.unread}</b>
-                        )}
-                      </button>
-                    );
-                  })}
+                  <ConversationRows peers={visiblePeers} engine={engine} snap={snap} open={selectPeer} selected={chatId} />
                   {visiblePeers.length === 0 && (
                     <div className="list-empty">
                       <span>
@@ -524,7 +390,7 @@ export function App({ engine }: { engine: ChatEngine }) {
                               "连接同一个 Wi-Fi，打开蜂鸟\n在线的朋友会出现在这里",
                             )}
                       </p>
-                      {!filter && (
+                      {!filter && layout === "compact-desktop" && (
                         <button onClick={() => openConnection()}>
                           {t("邀请朋友加入")}
                           <ArrowRight size={13} />
@@ -536,20 +402,11 @@ export function App({ engine }: { engine: ChatEngine }) {
                 <div className="list-footer">
                   <span className="list-footer-note">
                     <ShieldCheck size={14} aria-hidden="true" />
-                    {t("你的数据非常重要")}
+                    {t("聊天记录仅保存在本机")}
                   </span>
-                  <LegalLinks className="list-legal-links" />
-                  <button
-                    className="list-about-trigger"
-                    aria-haspopup="dialog"
-                    onClick={() => setModal("help")}
-                  >
-                    <CircleHelp size={14} aria-hidden="true" />
-                    {t("关于本站")}
-                  </button>
                 </div>
               </section>}
-              {activePeer && (!chatId || activePeer.id === chatId) ? (
+              {activePeer && showChat ? (
                 <ChatPanel
                   engine={engine}
                   snap={snap}
@@ -573,13 +430,13 @@ export function App({ engine }: { engine: ChatEngine }) {
                 <div className="phone-empty"><h2>{t("未找到这段聊天")}</h2><button onClick={() => back("/")}>{t("返回列表")}</button></div>
               ) : (
                 <Welcome
-                  count={onlinePeers.length}
-                  connected={connected}
+                  snap={snap} peers={onlinePeers} onOpen={selectPeer} onNotice={notify}
+                  onNumber={engine.supportsNumericIds ? () => openConnection(true) : undefined}
                   onInvite={() => openConnection()}
                   onNearby={() => setView("nearby")}
                 />
               )}
-              {!phone && activePeer && details && (
+              {!phone && showChat && activePeer && details && (
                 <aside className="detail-panel" aria-label={t("联系人资料")}>
                   <div className="detail-top">
                     <span>{t("联系人资料")}</span>
@@ -664,8 +521,7 @@ export function App({ engine }: { engine: ChatEngine }) {
                 </div>
               ) : (
                 <Welcome
-                  count={0}
-                  connected={connected}
+                  snap={snap} peers={[]} onOpen={selectPeer} onNotice={notify}
                   onInvite={() => openConnection()}
                   onNearby={() => setModal("help")}
                   compact
@@ -775,6 +631,7 @@ export function App({ engine }: { engine: ChatEngine }) {
       <Modal
         open={modal === "help"}
         onClose={() => setModal(null)}
+        onCloseAutoFocus={legalPage && !phone ? focusPageTitle : undefined}
         title={t("关于蜂鸟")}
         description={t("轻快连接，自在分享。")}
         className="about-modal"
@@ -901,6 +758,7 @@ export function App({ engine }: { engine: ChatEngine }) {
             </dl>
           </section>
         </div>
+        {!phone && <LegalLinks current={view} />}
         <button
           className="primary-button full-button"
           onClick={() => setModal(null)}

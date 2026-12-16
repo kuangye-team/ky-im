@@ -42,7 +42,7 @@ type PeerLink = TransferLink & {
   lastRemoteProbe?: string;
   lastAnsweredLogAt?: number;
   successfulProbes?: number;
-  probe?: { requestId: string; sentAt: number; deadline: number; controller: AbortController };
+  probe?: { requestId: string; sentAt: number; deadline: number; controller: AbortController; foreground: boolean };
 };
 
 export class PeerConnections {
@@ -52,6 +52,9 @@ export class PeerConnections {
   private fileReceiveQueues = new Map<string, Promise<void>>();
   private peerHeartbeat?: ReturnType<typeof setInterval>;
   private peerTickAt = Date.now();
+  private lastResumeAt?: number;
+  private listOrder: string[] = [];
+  private readonly resumeDials = new Set<string>();
   private peerCheckAt = new Map<string, number>();
   private rejoinedPeers = new Set<string>();
   private peerRetries = new Map<string, { attempt: number; at: number }>();
@@ -96,12 +99,37 @@ export class PeerConnections {
   retryAt(peerId: string) {
     return this.peerRetries.get(peerId)?.at ?? 0;
   }
+  setPeerList(peers: Profile[]) {
+    this.listOrder = peers.slice(0, CONNECTION_CONFIG.maxRetainedPeers).map(peer => peer.id);
+  }
+  private queueResumeDials(now: number) {
+    this.resumeDials.clear();
+    const { activePeerId, conversations, peers } = this.host.snapshot;
+    const prioritize = (id: string) => {
+      if (this.isDiscovered(id) && !this.links.has(id) &&
+          (id === activePeerId || now >= (this.evictedUntil.get(id) ?? 0)))
+        this.resumeDials.add(id);
+    };
+    if (activePeerId) prioritize(activePeerId);
+    for (const id of this.host.transfers.peerIds()) prioritize(id);
+    for (const id of this.listOrder) prioritize(id);
+    for (const conversation of conversations) {
+      if (this.resumeDials.size >= CONNECTION_CONFIG.maxRetainedPeers) break;
+      prioritize(conversation.peer.id);
+    }
+    for (const peer of peers) {
+      if (this.resumeDials.size >= CONNECTION_CONFIG.maxRetainedPeers) break;
+      prioritize(peer.id);
+    }
+  }
   start() {
     this.peerTickAt = Date.now();
     this.peerHeartbeat = setInterval(() => this.checkPeers(), 1000);
   }
   stop() {
     clearInterval(this.peerHeartbeat);
+    this.lastResumeAt = undefined;
+    this.resumeDials.clear();
     this.rejoinedPeers.clear();
     this.peerRetries.clear();
     this.peerMisses.clear();
@@ -149,14 +177,16 @@ export class PeerConnections {
     const peerPresence: ChatSnapshot["peerPresence"] = {};
     for (const peer of peers.values()) {
       peerPresence[peer.id] = this.host.snapshot.peerPresence[peer.id] ?? "online";
-      if (!this.peerCheckAt.has(peer.id))
-        this.peerCheckAt.set(
-          peer.id,
-          Date.now() + CONNECTION_CONFIG.listHeartbeatIntervalMs,
-        );
+      if (!this.peerCheckAt.has(peer.id)) {
+        // Discovery may finish just after the foreground pass saw an empty list.
+        const now = Date.now();
+        const waking = this.lastResumeAt !== undefined && now - this.lastResumeAt < SIGNALING_CONFIG.joinTimeoutMs;
+        this.peerCheckAt.set(peer.id, waking ? now : now + CONNECTION_CONFIG.listHeartbeatIntervalMs);
+      }
     }
     for (const id of this.peerCheckAt.keys()) {
       if (!(id in peerPresence)) {
+        this.resumeDials.delete(id);
         this.peerCheckAt.delete(id);
         this.evictedUntil.delete(id);
         this.lastOnline.delete(id);
@@ -201,6 +231,7 @@ export class PeerConnections {
     });
   }
   ensureLink(peerId: string, initiate = true, background = false): PeerLink | undefined {
+    this.resumeDials.delete(peerId);
     const existing = this.links.get(peerId);
     if (existing) {
       if (initiate) this.startLink(existing);
@@ -305,7 +336,7 @@ export class PeerConnections {
       const age = Date.now() - receivedAt;
       if (this.links.get(link.peerId) === link && link.channel === channel && channel.readyState === "open" &&
           Number.isFinite(age) && age >= 0 && age < CONNECTION_CONFIG.peerHeartbeatTimeoutMs &&
-          receivedAt >= (link.lastProbeSuccessAt ?? link.createdAt)) {
+          receivedAt >= Math.max(this.lastResumeAt ?? 0, link.lastProbeSuccessAt ?? link.createdAt)) {
         link.lastRemoteProbe = requestId;
         if (!link.lastAnsweredLogAt || receivedAt - link.lastAnsweredLogAt >= 60_000 || link.recoveryPending) {
           link.lastAnsweredLogAt = receivedAt;
@@ -445,26 +476,45 @@ export class PeerConnections {
     const suspended =
       now - this.peerTickAt > CONNECTION_CONFIG.peerHeartbeatIntervalMs * 2;
     this.peerTickAt = now;
+    // Visibility, a delayed timer and the network watcher can all report the same wake.
+    const elapsed = now - (this.lastResumeAt ?? -Infinity);
+    const foreground = (resumed || suspended) && (typeof document === "undefined" || !document.hidden) &&
+      (elapsed < 0 || elapsed >= CONNECTION_CONFIG.resumeMergeMs);
+    if (foreground) {
+      this.lastResumeAt = now;
+      this.queueResumeDials(now);
+    }
     // Time spent suspended is not a completed probe cycle.
-    if (resumed || suspended) this.peerMisses.clear();
+    if (foreground || suspended) this.peerMisses.clear();
     for (const link of this.links.values()) {
-      if (resumed || suspended) {
-        link.probe?.controller.abort();
-        link.probe = undefined;
-        link.lastProbeSuccessAt = undefined;
-        link.lastReceivedAt = undefined;
-        link.lastProbeAt = undefined;
-        link.recoveryPending = false;
-        link.createdAt = now;
-        clearTimeout(link.disconnectTimer);
-      }
       if (link.channel?.readyState !== "open") {
-        if (now - link.createdAt >= CONNECTION_CONFIG.readyTimeoutMs)
-          this.failLink(link, "连接等待超时，正在重新尝试");
+        // A negotiation keeps its original deadline across background/foreground changes.
+        if (now - link.createdAt >= CONNECTION_CONFIG.readyTimeoutMs) {
+          this.failLink(link, "连接等待超时，正在重新尝试", !foreground);
+          // Retry expired dials after the peers that were waiting for a slot.
+          if (foreground && this.isDiscovered(link.peerId)) this.resumeDials.add(link.peerId);
+        }
         continue;
       }
+      if (foreground || suspended) {
+        link.probe?.controller.abort();
+        link.probe = undefined;
+        clearTimeout(link.revisionTimer);
+        link.lastProbeSuccessAt = undefined;
+        link.lastReceivedAt = undefined;
+        clearTimeout(link.disconnectTimer);
+        this.probePeer(link, foreground && this.canProbeQuickly(link));
+        continue;
+      }
+      let retryImmediately = false;
       if (link.probe && now >= link.probe.deadline) {
         const probe = link.probe;
+        // A transfer or discovery loss may have occurred since the quick probe started.
+        if (probe.foreground && !this.canProbeQuickly(link) &&
+            now < probe.sentAt + CONNECTION_CONFIG.peerHeartbeatTimeoutMs) {
+          probe.deadline = probe.sentAt + CONNECTION_CONFIG.peerHeartbeatTimeoutMs;
+          continue;
+        }
         link.probe?.controller.abort();
         link.probe = undefined;
         if (
@@ -476,6 +526,7 @@ export class PeerConnections {
             CONNECTION_CONFIG.peerHeartbeatMissLimit,
           );
           this.peerMisses.set(link.peerId, misses);
+          retryImmediately = probe.foreground;
           this.rejoinedPeers.delete(link.peerId);
           link.recoveryPending = true;
           runtimeLog("debug", "heartbeat", "暂未收到对方响应", {
@@ -504,9 +555,10 @@ export class PeerConnections {
       ) {
         // Preserve content's own deadlines while continuing liveness cycles.
         this.failLink(link, "对方暂时没有响应，正在重新连接", false);
+        if (retryImmediately && this.isDiscovered(link.peerId)) this.resumeDials.add(link.peerId);
       } else if (
         !link.probe &&
-        (now - (link.lastProbeSuccessAt ?? link.createdAt) >= 60_000 || this.rejoinedPeers.has(link.peerId) || (
+        (now - (link.lastProbeSuccessAt ?? Math.max(this.lastResumeAt ?? 0, link.createdAt)) >= 60_000 || this.rejoinedPeers.has(link.peerId) || (
           (link.lastReceivedAt === undefined || now - link.lastReceivedAt >= interval) &&
           (link.lastProbeAt === undefined || now - link.lastProbeAt >= interval)
         ))
@@ -520,37 +572,35 @@ export class PeerConnections {
       peerId &&
       this.host.snapshot.status === "connected" &&
       this.host.snapshot.peers.some((peer) => peer.id === peerId) &&
-      !this.links.has(peerId) && now >= (this.evictedUntil.get(peerId) ?? 0) &&
-      now >= (this.peerRetries.get(peerId)?.at || 0)
+      !this.links.has(peerId) && (this.resumeDials.has(peerId) ||
+        (now >= (this.evictedUntil.get(peerId) ?? 0) && now >= this.retryAt(peerId)))
     ) {
       if (this.ensureLink(peerId)) runtimeLog("info", "connection", "重新尝试连接对方", { peerId });
     }
     if (this.host.snapshot.status !== "connected") return;
     const background = [...this.links.values()].filter(link => link.peerId !== peerId);
     let pending = [...this.links.values()].filter((link) => link.channel?.readyState !== "open").length;
-    let offlineDialPending = background.some(link => link.channel?.readyState !== "open" && this.slowProbe(link.peerId));
+    let offlinePending = background.filter(link => link.channel?.readyState !== "open" && this.slowProbe(link.peerId)).length;
     const queued = [...this.host.snapshot.peers].sort(
       (a, b) =>
         this.rank(a.id, b.id) || (this.peerCheckAt.get(a.id) || 0) - (this.peerCheckAt.get(b.id) || 0),
     );
-    for (const peer of queued) {
-      if (pending >= 4) break;
-      if (
-        peer.id === peerId ||
-        this.links.has(peer.id) ||
-        now < (this.peerCheckAt.get(peer.id) ?? Infinity) ||
-        now < (this.peerRetries.get(peer.id)?.at ?? 0)
-      )
-        continue;
-      const slow = this.slowProbe(peer.id);
-      if (slow && offlineDialPending) continue;
-      if (this.host.transport.handleBackgroundDial?.(peer.id)) {
-        this.peerCheckAt.set(peer.id, now + this.probeInterval(peer.id));
+    for (const id of new Set([...this.resumeDials, ...queued.map(peer => peer.id)])) {
+      if (pending >= CONNECTION_CONFIG.maxPendingDials) break;
+      if (id === peerId || this.links.has(id)) continue;
+      const priority = this.resumeDials.has(id);
+      if (!priority && (now < (this.peerCheckAt.get(id) ?? Infinity) || now < this.retryAt(id))) continue;
+      const slow = this.slowProbe(id);
+      if (slow && offlinePending >= (priority ? 2 : 1)) continue;
+      // Previously failed peers may need a new reverse-dial request from the native client.
+      if (!(priority && this.host.snapshot.peerStates[id]) && this.host.transport.handleBackgroundDial?.(id)) {
+        this.resumeDials.delete(id);
+        this.peerCheckAt.set(id, now + this.probeInterval(id));
         continue;
       }
-      if (!this.ensureLink(peer.id, true, true)) continue;
-      this.peerCheckAt.set(peer.id, now + this.probeInterval(peer.id));
-      if (slow) offlineDialPending = true;
+      if (!this.ensureLink(id, true, true)) continue;
+      this.peerCheckAt.set(id, now + this.probeInterval(id));
+      if (slow) offlinePending++;
       pending++;
     }
   }
@@ -561,18 +611,23 @@ export class PeerConnections {
       if (this.host.running && this.links.get(link.peerId) === link) this.probePeer(link);
     }, Math.max(0, link.lastProbeSuccessAt + 60_000 - Date.now()));
   }
-  private probePeer(link: PeerLink) {
+  private canProbeQuickly(link: PeerLink) {
+    return (typeof document === "undefined" || !document.hidden) &&
+      this.isDiscovered(link.peerId) && !link.queuedPackets && !link.channel?.bufferedAmount &&
+      !this.host.transfers.isBusy(link.peerId);
+  }
+  private probePeer(link: PeerLink, foreground = false) {
     const channel = link.channel;
     if (link.probe || channel?.readyState !== "open") return;
     const sentAt = Date.now();
     const controller = new AbortController();
-    const probe = { requestId: newId(), sentAt, controller, deadline: sentAt + Math.max(
-      channel.probeTimeoutMs ?? CONNECTION_CONFIG.peerHeartbeatTimeoutMs,
+    const probe = { requestId: newId(), sentAt, controller, foreground, deadline: sentAt + Math.max(
+      channel.probeTimeoutMs ?? (foreground ? CONNECTION_CONFIG.resumeProbeTimeoutMs : CONNECTION_CONFIG.peerHeartbeatTimeoutMs),
       Math.min(30_000, (link.roundTripMs ?? 0) * 4),
     ) };
     link.lastProbeAt = sentAt;
     link.probe = probe;
-    const logCycle = !link.probeLogAt || sentAt - link.probeLogAt >= 60_000 || link.recoveryPending;
+    const logCycle = foreground || !link.probeLogAt || sentAt - link.probeLogAt >= 60_000 || link.recoveryPending;
     if (logCycle) runtimeLog("debug", "heartbeat", "检查对方是否可通信", {
       peerId: link.peerId,
       raw: { connectionId: channel.physicalConnectionId ?? channel.connectionId, requestId: probe.requestId, sentAt, deadline: probe.deadline, transport: this.host.transport.name },

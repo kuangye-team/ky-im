@@ -92,7 +92,7 @@ test("通道打开后可以聊天，两个入口支持筛选、导出和保留�
     ).toBe(true);
     expect(JSON.stringify(exported)).not.toContain(content);
     await dialog.getByRole("button", { name: "关闭", exact: true }).click();
-    await a.getByRole("button", { name: "系统配置", exact: true }).click();
+    await a.getByRole("button", { name: "系统设置", exact: true }).click();
     await a.getByRole("button", { name: "运行日志", exact: true }).click();
     await expect(
       dialog.getByText("应用已启动", { exact: true }).first(),

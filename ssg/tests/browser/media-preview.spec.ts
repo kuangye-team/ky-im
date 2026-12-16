@@ -115,6 +115,44 @@ test("图片预览铺满窗口，支持按钮缩放、鼠标和触屏手势", as
   await expect(dialog).toBeHidden();
 });
 
+test("存储管理可直接预览图片和按普通文件保存的图片", async ({ page, isMobile }) => {
+  const sample = await readFile(new URL("../../../app/icons/128x128@2x.png", import.meta.url));
+  await page.evaluate(async encoded => {
+    const { IndexedDBStorageAdapter } = await import("/src/core/storage.ts");
+    const store = new IndexedDBStorageAdapter();
+    const { peer } = (await store.getConversations()).find(c => c.peer.name === "影音测试")!;
+    const bytes = Uint8Array.from(atob(encoded), c => c.charCodeAt(0));
+    for (const [kind, fileName, mimeType] of [
+      ["image", "蜂鸟.png", "image/png"],
+      ["file", "封面.PNG", "application/octet-stream"],
+      ["file", "原图.zip", "application/zip"],
+    ] as const) {
+      const id = crypto.randomUUID();
+      await store.saveAttachment(id, new File([bytes], fileName, { type: mimeType }));
+      await store.saveMessage({ id, peerId: peer.id, senderId: peer.id, kind, fileName,
+        mimeType, size: bytes.byteLength, status: "delivered", createdAt: Date.now() });
+    }
+    await store.close();
+  }, sample.toString("base64"));
+  await page.goto("/storage");
+  const list = page.getByRole("list", { name: "文件列表" });
+  await expect(list.getByText("原图.zip")).toBeVisible();
+  await expect(list.getByRole("button", { name: "预览 原图.zip" })).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "storage-previews.png");
+  for (const name of ["蜂鸟.png", "封面.PNG"]) {
+    const preview = list.getByRole("button", { name: "预览 " + name });
+    if (isMobile) await preview.tap();
+    else await preview.press("Enter");
+    const dialog = page.getByRole("dialog", { name });
+    await expect(dialog.getByRole("img", { name, exact: true })).toHaveJSProperty("naturalWidth", 256);
+    if (isMobile) await page.goBack();
+    else await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(list).toBeVisible();
+  }
+});
+
 test("视频可从消息进入全屏并回到原来的播放位置", async ({ page }) => {
   const log = page.getByRole("log");
   await log.getByRole("button", { name: "播放 色彩样片.webm" }).click();
@@ -198,6 +236,17 @@ test("共享文件和存储管理里的播放操作会在对应文件下开始�
     await page.getByRole("button", { name: "存储管理", exact: true }).click();
   }
   const row = page.getByRole("listitem").filter({ hasText: "色彩样片.webm" });
+  await page.getByRole("button", { name: "播放 午后.OGG" }).click();
+  await expectPlaying(page.locator("audio"));
+  await row.getByRole("button", { name: "播放 色彩样片.webm" }).click();
+  await expectPlaying(row.locator("video"));
+  await expect(page.locator("audio")).toHaveCount(0);
+  const collapse = row.getByRole("button", { name: "收起播放器 色彩样片.webm" });
+  await expect(collapse).toHaveAttribute("aria-expanded", "true");
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "storage-inline-video.png");
+  await collapse.click();
+  await expect(row.locator("video")).toHaveCount(0);
   await row.getByRole("button", { name: "更多文件操作 色彩样片.webm" }).click();
   await page.getByRole("menuitem", { name: "播放", exact: true }).click();
   await expectPlaying(row.locator("video"));

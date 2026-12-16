@@ -42,7 +42,7 @@ test("客户端入口按系统推荐下载，悬浮区可进入，键盘与关�
   await expect(panel).toBeVisible();
   await trigger.press("ArrowDown");
   await expect(windows).toBeFocused();
-  await page.getByRole("button", { name: "关于本站", exact: true }).click();
+  await page.getByRole("button", { name: "帮助与关于", exact: true }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByRole("dialog", { name: "关于蜂鸟" })).toBeVisible();
   expect(requests).toBe(1);

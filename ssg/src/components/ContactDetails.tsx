@@ -170,10 +170,12 @@ export function SharedFiles({
                   actions={actions}
                   fileName={file.fileName || t("附件")}
                   transferring={
+                    file.status === "queued" ||
                     file.status === "sending" ||
                     file.status === "awaiting-acceptance"
                   }
                   recordOnly={
+                    file.status === "cancelled" ||
                     file.attachmentStorage === "external" ||
                     (file.senderId !== engine.getSnapshot().profile.id &&
                       file.status === "failed")

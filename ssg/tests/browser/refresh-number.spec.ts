@@ -69,10 +69,10 @@ test("设备蜂鸟号各自独立，换号只更新本机并保留草稿与聊�
     await sendText(page, "换号后继续聊天");
     await openPeer(other, "换号测试甲");
     await expect(
-      other.getByText("换号前的聊天记录", { exact: true }),
+      other.getByRole("log").getByText("换号前的聊天记录", { exact: true }),
     ).toBeVisible();
     await expect(
-      other.getByText("换号后继续聊天", { exact: true }),
+      other.getByRole("log").getByText("换号后继续聊天", { exact: true }),
     ).toBeVisible();
     await page.reload();
     await page.getByRole("button", { name: "在线设备", exact: true }).click();

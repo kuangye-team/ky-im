@@ -1,211 +1,25 @@
-@media (min-width: 1600px) {
-  .workspace:has(> .detail-panel) {
-    grid-template-columns: 310px minmax(350px, 1fr) 250px;
-  }
-  .workspace {
-    grid-template-columns: 310px minmax(350px, 1fr);
-  }
-  .welcome h1 {
-    font-size: 32px;
-  }
-  .welcome-main > p {
-    font-size: 12px;
-  }
-  .connection-art {
-    margin-bottom: 30px;
-  }
-  .app-layout {
-    grid-template-columns: 220px minmax(0, 1fr);
-    gap: 30px;
-  }
-  .topbar {
-    gap: 65px;
-  }
-  .list-empty {
-    padding-top: 100px;
-  }
-}
 @media (max-width: 1250px) {
-  .detail-panel {
-    display: none;
-  }
-  .app-shell {
-    padding: 0 20px 20px;
-  }
-  .app-layout {
-    grid-template-columns: 170px minmax(0, 1fr);
-    gap: 18px;
-  }
-  .topbar {
-    gap: 17px;
-  }
-  .brand {
-    min-width: 170px;
-  }
-  .workspace {
-    grid-template-columns: 245px minmax(280px, 1fr);
-  }
-  .main-nav > button {
-    padding: 0 14px;
-    gap: 12px;
-  }
-  .welcome-main {
-    padding-bottom: 50px;
-  }
-  .welcome h1 {
-    font-size: 30px;
-  }
-  .connection-art {
-    width: 360px;
-    height: 270px;
-  }
-  .sidebar-note {
-    padding: 17px 12px;
-  }
-  .my-profile > strong {
-    max-width: 150px;
-  }
-  .chat-heading {
-    padding: 0 22px;
-  }
-  .full-page {
-    padding: 35px;
-  }
-  .list-empty {
-    padding-top: 70px;
-  }
+  .detail-panel { display: none; }
+  .full-page { padding: 32px; }
+}
+@media (max-width: 1200px) {
+  .app-layout { --list: 300px; --inset: 17px; }
+}
+@media (max-width: 1070px) {
+  .app-layout { --list: clamp(264px,31.5vw,306px); --heading: 70px; --rail: 76px; --inset: 15px; }
+  .sidebar { padding: 0 10px; }
+  .fold-button, .expand-button { display: none; }
+  .top-actions { gap: 1px; padding-inline: 14px; }
+  .peer-list { padding-inline: 7px; }
+  .peer-row { gap: 10px; padding: 12px 8px; }
+  .peer-row .avatar { width: 40px; height: 40px; }
+}
+@media (min-width: 681px) and (max-width: 880px) {
+  .top-actions .language-selector span, .top-actions .client-access-button span { display: none; }
+  .top-actions .theme-trigger { padding: 0 5px; }
+  .chat-heading-actions { gap: 0; }
 }
 @media (max-width: 900px) {
-  .app-shell {
-    padding: 0 14px 20px;
-  }
-  .app-layout {
-    grid-template-columns: 72px minmax(0, 1fr);
-    gap: 14px;
-  }
-  .topbar {
-    height: 82px;
-  }
-  .brand {
-    min-width: 72px;
-    font-size: 22px;
-    gap: 9px;
-  }
-  .brand-mark {
-    width: 35px;
-    height: 35px;
-  }
-  .top-tagline {
-    display: none;
-  }
-  .app-layout {
-    height: calc(100dvh - 102px - var(--update-banner-height, 0px));
-    min-height: calc(620px - var(--update-banner-height, 0px));
-  }
-  .my-profile {
-    height: 170px;
-    justify-content: flex-start;
-    padding-top: 10px;
-  }
-  .my-profile .avatar-xl {
-    width: 43px;
-    height: 43px;
-    font-size: 26px;
-  }
-  .my-profile .profile-ring {
-    padding: 4px;
-  }
-  .my-profile .avatar-xl > i {
-    height: 10px;
-    width: 10px;
-    right: -1px;
-    bottom: 0;
-  }
-  .my-profile > strong {
-    font-size: 9px;
-    max-width: 64px;
-  }
-  .my-profile > span:not(.my-device) {
-    display: none;
-  }
-  .my-device {
-    display: none;
-  }
-  .main-nav {
-    margin-top: 7px;
-    gap: 14px;
-    padding: 0 8px;
-  }
-  .main-nav > button {
-    padding: 0;
-    height: 48px;
-    justify-content: center;
-  }
-  .main-nav > button > span,
-  .main-nav small,
-  .main-nav > button.active > i {
-    display: none;
-  }
-  .main-nav b {
-    position: absolute;
-    top: 2px;
-    right: 1px;
-  }
-  .sidebar-note {
-    padding: 0;
-    background: none;
-    overflow: visible;
-  }
-  .sidebar-note > :not(.sidebar-legal-links) {
-    display: none;
-  }
-  .sidebar-bottom {
-    padding: 12px 0;
-  }
-  .workspace {
-    grid-template-columns: 235px minmax(270px, 1fr);
-  }
-  .welcome-main {
-    padding-bottom: 20px;
-  }
-  .connection-art {
-    width: 290px;
-    height: 245px;
-    transform: scale(0.86);
-    margin: 0 auto -5px;
-  }
-  .welcome h1 {
-    font-size: 23px;
-  }
-  .welcome-buttons {
-    gap: 12px;
-    flex-direction: column;
-    margin-top: 24px;
-  }
-  .welcome-features {
-    flex-wrap: wrap;
-    height: auto;
-    padding: 16px 0;
-    gap: 12px;
-    margin: 0 16px;
-    font-size: 8px;
-  }
-  .welcome-features > span {
-    gap: 4px;
-  }
-  .welcome-features svg {
-    width: 13px;
-  }
-  .welcome-top {
-    margin: 0 17px;
-    font-size: 8px;
-  }
-  .network-pill {
-    font-size: 10px;
-  }
-  .top-actions {
-    gap: 15px;
-  }
   .full-page {
     padding: 28px;
   }
@@ -245,9 +59,6 @@
   .messages {
     padding: 0 15px 15px;
   }
-  .composer {
-    padding: 10px 15px 13px;
-  }
   .attachment-bubble {
     min-width: 180px;
     max-width: 240px;
@@ -275,9 +86,6 @@
     width: 27px;
     height: 27px;
     font-size: 16px;
-  }
-  .composer-bottom > span {
-    font-size: 7px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

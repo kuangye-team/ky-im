@@ -80,7 +80,7 @@ export type ControlPacket =
   | { type: "file-hold"; id: string; active: boolean }
   | { type: "file-progress"; id: string; received: number }
   | { type: "ack"; id: string }
-  | { type: "transfer-error"; id: string; message: string };
+  | { type: "transfer-error"; id: string; message: string; code?: "busy" };
 
 export function parseControlPacket(raw: string): ControlPacket | null {
   if (
@@ -178,7 +178,12 @@ export function parseControlPacket(raw: string): ControlPacket | null {
     typeof p.message === "string" &&
     p.message.length <= 250
   )
-    return { type: p.type, id: p.id, message: p.message };
+    return {
+      type: p.type, id: p.id, message: p.message,
+      // Older receivers only sent the fixed error text.
+      ...(p.code === "busy" || (p.code === undefined && p.message === "接收任务过多，请稍后重试")
+        ? { code: "busy" as const } : {}),
+    };
   if (
     typeof p.createdAt !== "number" ||
     !Number.isSafeInteger(p.createdAt) ||

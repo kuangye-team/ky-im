@@ -22,7 +22,7 @@ test.describe("语言与首屏", () => {
       name: "Language",
       exact: true,
     });
-    await expect(selector).toHaveText("System");
+    await expect(selector).toHaveText("English");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await expect(page).toHaveTitle("Chats · Hummingbird");
     await expect(
@@ -61,7 +61,7 @@ test.describe("语言与首屏", () => {
     await expect(page.locator("html")).toHaveAttribute("lang", "zh-CN");
     await expect(
       page.getByRole("button", { name: "语言", exact: true }),
-    ).toHaveText("系统");
+    ).toHaveText("中文");
     await chooseLanguage(page, "English");
     await page.evaluate(() =>
       window.dispatchEvent(new Event("languagechange")),

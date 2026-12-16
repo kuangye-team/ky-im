@@ -66,7 +66,7 @@ test("发送和接收期间均拦截刷新，默认取消且取消后文件仍�
   await expect.poll(() => sender.evaluate(() => (window as any).refreshReadGate.pending.length)).toBeGreaterThan(0);
 
   // Pending transfers in a different view still need protection.
-  await sender.getByRole("button", { name: "系统配置", exact: true }).click();
+  await sender.getByRole("button", { name: "系统设置", exact: true }).click();
   for (const shortcut of ["F5", "Control+r", "Meta+r", "Shift+F5", "Control+Shift+r", "Meta+Shift+r", "Control+F5"]) {
     await sender.keyboard.press(shortcut);
     const modal = confirmation(sender);

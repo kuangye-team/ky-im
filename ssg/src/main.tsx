@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { RefreshCw } from "lucide-react";
 import "./i18n";
 import { createChatEngine, type ChatEngine } from "./core";
+import { ThemeProvider } from "./theme";
 import { App } from "./App";
 import { DesktopCloseDialog } from "./components/DesktopCloseDialog";
 import "./styles.css";
@@ -96,7 +97,7 @@ function Bootstrap() {
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <Router>
-      <Bootstrap />
+      <ThemeProvider><Bootstrap /></ThemeProvider>
       {import.meta.env.VITE_DESKTOP && <DesktopCloseDialog />}
     </Router>
   </React.StrictMode>,

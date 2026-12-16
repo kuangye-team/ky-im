@@ -1,5 +1,5 @@
 import { isNative } from "./platform";
-import { pngIcons, themeIcons } from "virtual:app-icons";
+import { brandIcon, pngIcons } from "virtual:app-icons";
 import { THEME_CONFIG } from "./theme-config";
 
 /** Installation metadata and PNGs travel with the entry bundle, including offline. */
@@ -26,7 +26,7 @@ export function initializeAppIcons() {
     background_color: THEME_CONFIG.options[0].colors["--page"],
     icons: [
       {
-        src: themeIcons[THEME_CONFIG.defaultTheme].favicon,
+        src: brandIcon,
         sizes: "any",
         type: "image/svg+xml",
         purpose: "any",

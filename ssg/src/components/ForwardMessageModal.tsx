@@ -2,7 +2,7 @@ import { isPeerOnline } from "../core/types";
 import { deviceLabel } from "../core/profile";
 import { translateError } from "../localizeError";
 import { useTranslation } from "react-i18next";
-import { useRef, useState, type CSSProperties } from "react";
+import { useRef, useState } from "react";
 import {
   Check,
   File,
@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import type { ChatEngine, ChatSnapshot, Message } from "../core";
+import { Avatar } from "./Avatar";
 import { Modal } from "./Modal";
 import "./ForwardMessageModal.css";
 
@@ -130,19 +131,7 @@ export function ForwardMessageModal({
               setError("");
             }}
           >
-            <span
-              className="avatar avatar-small"
-              style={
-                {
-                  "--avatar-color": /^#[0-9a-f]{6}$/i.test(peer.color)
-                    ? peer.color
-                    : "#7266ed",
-                } as CSSProperties
-              }
-            >
-              <span>{peer.avatar || peer.name.slice(0, 1)}</span>
-              <i className={peer.online ? "online" : ""} />
-            </span>
+            <Avatar peer={peer} size="avatar-small" online={peer.online} />
             <span className="forward-contact-copy">
               <strong>{peer.displayName}</strong>
               <small>

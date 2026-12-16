@@ -1,24 +1,10 @@
 import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import type { Plugin } from "vite";
-import { THEME_CONFIG } from "../src/theme-config";
 
 const sourceUrl = new URL("../src/assets/favicon.svg", import.meta.url);
 export const brandSvg = readFileSync(sourceUrl, "utf8").trim();
-const svgDataUrl = (svg: string) =>
-  `data:image/svg+xml,${encodeURIComponent(svg)}`;
-const themeIcons = Object.fromEntries(
-  THEME_CONFIG.options.map((theme) => {
-    const svg = brandSvg.replace(
-      /color="[^"]+"/,
-      `color="${theme.colors["--primary"]}"`,
-    );
-    return [theme.id, {
-      favicon: svgDataUrl(svg),
-      bird: svgDataUrl(svg.replace(/\s*<rect[^>]+\/>/, "")),
-    }];
-  }),
-);
+const brandIcon = `data:image/svg+xml,${encodeURIComponent(brandSvg)}`;
 
 /** One editable SVG supplies inline artwork and installation icons, without asset requests. */
 export function appIcons(): Plugin {
@@ -51,15 +37,12 @@ export function appIcons(): Plugin {
     },
     async load(id) {
       if (id !== resolvedId) return;
-      return `export const themeIcons = ${JSON.stringify(themeIcons)};
+      return `export const brandIcon = ${JSON.stringify(brandIcon)};
 export const pngIcons = ${JSON.stringify(await ready)};`;
     },
     transformIndexHtml: {
       order: "pre",
-      // Keep the saved theme's favicon available even while the entry JS is downloading.
-      handler: (html) => html
-        .replace("__FAVICON__", () => themeIcons[THEME_CONFIG.defaultTheme].favicon)
-        .replace("__THEME_ICONS__", () => JSON.stringify(themeIcons)),
+      handler: (html) => html.replace("__FAVICON__", () => brandIcon),
     },
   };
 }

@@ -207,7 +207,7 @@ export function SystemSettings({
         <div className="page-heading">
           <div>
             <Settings size={24} aria-hidden="true" />
-            <h1>{t("系统配置")}</h1>
+            <h1>{t("系统设置")}</h1>
           </div>
           <p>{t("设置只保存在这台设备上。")}</p>
         </div>

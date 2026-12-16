@@ -1,3 +1,6 @@
+import { AVATAR_FILES } from "../config";
+import { useTheme } from "../theme";
+import { ThemeImage } from "./ThemeImage";
 import { type CSSProperties } from "react";
 import { Laptop, Smartphone } from "lucide-react";
 import { isMobileDevice } from "../device-platform";
@@ -5,6 +8,12 @@ import type { Profile, ChatSnapshot } from "../core/types";
 
 const validColor = (color: string) =>
   /^#[0-9a-f]{6}$/i.test(color) ? color : "#7266ed";
+export function AvatarArt({ value }: { value: string }) {
+  const { id } = useTheme();
+  const name = value === "🐦" ? (id === "mint" ? "bird" : "courier") : AVATAR_FILES.get(value);
+  return name ? <ThemeImage theme={id} name={name} className="avatar-art" alt={value} /> : <span>{value}</span>;
+}
+
 export function Avatar({
   peer,
   size = "",
@@ -19,7 +28,7 @@ export function Avatar({
       className={`avatar ${size}`}
       style={{ "--avatar-color": validColor(peer.color) } as CSSProperties}
     >
-      <span>{peer.avatar || peer.name.slice(0, 1)}</span>
+      <AvatarArt value={peer.avatar || peer.name.slice(0, 1)} />
       {online !== undefined && <i className={online ? "online" : ""} />}
     </span>
   );

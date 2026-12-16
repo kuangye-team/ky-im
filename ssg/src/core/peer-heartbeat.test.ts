@@ -221,6 +221,128 @@ it("gives a resumed app a fresh probe and ignores a late response from the old p
   channel.respond();
   expect(engine.getSnapshot().peerStates[peer.id]).toBe("connected");
 });
+
+const foreground = () => document.dispatchEvent(new Event("visibilitychange"));
+
+it("merges a suspended timer, foreground event and network change into a single probe", async () => {
+  const { channel } = await setup();
+  channel.open();
+  vi.setSystemTime(Date.now() + 120_000);
+  await vi.advanceTimersByTimeAsync(1000);
+  const resumed = channel.probes[1];
+  foreground();
+  window.dispatchEvent(new Event("online"));
+  await vi.advanceTimersByTimeAsync(500);
+  expect(channel.probes).toHaveLength(2);
+  expect(resumed.signal.aborted).toBe(false);
+  resumed.resolve(12);
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.peerHeartbeatIntervalMs - 1);
+  expect(channel.readyState).toBe("open");
+  expect(channel.probes).toHaveLength(2);
+});
+
+it("retries a silent idle channel promptly on resume, then returns to normal backoff", async () => {
+  const {channels} = await setup(false);
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.listHeartbeatIntervalMs);
+  channels[0].open();
+  foreground();
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.resumeProbeTimeoutMs - 1);
+  expect(channels).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(channels[0].readyState).toBe("closed");
+  expect(channels).toHaveLength(2);
+  expect(engine.getSnapshot().peerPresence[peer.id]).toBe("online");
+  channels[1].open();
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.peerHeartbeatTimeoutMs);
+  expect(channels[1].readyState).toBe("closed");
+  expect(channels).toHaveLength(2);
+});
+
+it.each([true, false])("protects a message awaiting a receipt during the quick probe (sent before wake: %s)", async before => {
+  const {channel, channels} = await setup();
+  channel.open();
+  if (before) await engine.sendText("pending");
+  foreground();
+  if (!before) await engine.sendText("pending");
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.resumeProbeTimeoutMs + 1000);
+  expect(channel.probes.at(-1)!.signal.aborted).toBe(false);
+  channel.receive({type: "ack", id: engine.getSnapshot().messages[0].id});
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.peerHeartbeatTimeoutMs);
+  expect(engine.getSnapshot().messages[0].status).toBe("delivered");
+  expect(channels).toHaveLength(1);
+  expect(channel.readyState).toBe("open");
+});
+
+it("keeps the full probe budget for a retained channel without a discovery route", async () => {
+  const {channel, receive} = await setup();
+  channel.open();
+  receive({type: "peer_left", id: peer.id});
+  foreground();
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.resumeProbeTimeoutMs + 1000);
+  expect(channel.readyState).toBe("open");
+  channel.respond();
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.peerHeartbeatTimeoutMs);
+  expect(channel.readyState).toBe("open");
+});
+
+it("promotes offline list peers once on resume without waiting for the 60 second timer", async () => {
+  const {channels, options} = await setup(false);
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.listHeartbeatIntervalMs);
+  options[0].onState("failed");
+  await vi.advanceTimersByTimeAsync(5000);
+  foreground();
+  expect(channels).toHaveLength(2);
+  expect(engine.getSnapshot().peerPresence[peer.id]).toBe("offline");
+  options[1].onState("failed");
+  foreground();
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.listHeartbeatIntervalMs);
+  expect(channels).toHaveLength(2);
+});
+
+it("prioritizes the active chat and filtered list within the background dial limit", async () => {
+  const others = Array.from({length: 7}, () => ({...peer, id: newId()}));
+  const {options} = await setup(true, [peer, ...others]);
+  options[0].onState("failed");
+  engine.setPeerList(others.slice(3));
+  foreground();
+  expect(options.slice(1).map(o => o.peerId)).toEqual([peer.id, ...others.slice(3, 6).map(p => p.id)]);
+});
+
+it("does not give old negotiations a new deadline or block the next four peers on resume", async () => {
+  const peers = Array.from({length: 8}, () => ({...peer, id: newId()}));
+  const {channels, options} = await setup(false, peers);
+  await vi.advanceTimersByTimeAsync(CONNECTION_CONFIG.listHeartbeatIntervalMs + 20_000);
+  foreground();
+  await vi.advanceTimersByTimeAsync(4999);
+  expect(channels).toHaveLength(4);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(options.slice(4).map(o => o.peerId)).toEqual(peers.slice(4).map(p => p.id));
+});
+
+it("replaces an expired active negotiation immediately after a long suspension", async () => {
+  const {channels} = await setup();
+  vi.setSystemTime(Date.now() + 120_000);
+  foreground();
+  expect(channels[0].readyState).toBe("closed");
+  expect(channels).toHaveLength(2);
+  expect(engine.getSnapshot().peerPresence[peer.id]).toBe("online");
+});
+
+it("resumes discovery during backoff and checks the returned list without another idle interval", async () => {
+  const {session, network, channels, receive} = await setup(false);
+  session.onclose?.(new Event("close"));
+  foreground();
+  expect(network.discovery.open).toHaveBeenCalledTimes(2);
+  session.onopen?.(new Event("open"));
+  receive({type: "welcome", peers: [peer]});
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(channels).toHaveLength(1);
+  expect(network.discovery.open).toHaveBeenCalledTimes(2);
+  engine.setAvailability("offline");
+  foreground();
+  expect(network.discovery.open).toHaveBeenCalledTimes(2);
+});
+
 it("completes probes even while a message is waiting for local storage", async () => {
   const { channel, storage } = await setup();
   channel.open();

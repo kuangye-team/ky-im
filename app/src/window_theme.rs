@@ -20,8 +20,8 @@ pub fn set_title_bar_color(window: WebviewWindow, color: Color) -> Result<(), St
         let hwnd = window.hwnd().map_err(|error| error.to_string())?;
         for (attribute, value) in [
             (DWMWA_CAPTION_COLOR, COLORREF(color_ref(color))),
-            // All header palettes use white foregrounds, including light themes.
-            (DWMWA_TEXT_COLOR, COLORREF(0x00ff_ffff)),
+            // Both caption backgrounds are light.
+            (DWMWA_TEXT_COLOR, COLORREF(0x0030_302c)),
         ] {
             // SAFETY: hwnd belongs to this live Tauri window. DWM reads the
             // COLORREF synchronously, with its exact size and matching attribute.
@@ -48,10 +48,8 @@ mod tests {
     #[test]
     fn theme_colors_use_windows_bgr_byte_order_without_alpha() {
         for (hex, expected) in [
-            ("#4565ed", 0x00ed_6545),
-            ("#246957", 0x0057_6924),
-            ("#aa553b", 0x003b_55aa),
-            ("#292542", 0x0042_2529),
+            ("#f1f5f8", 0x00f8_f5f1),
+            ("#f7f5ef", 0x00ef_f5f7),
         ] {
             let color: Color = serde_json::from_value(serde_json::json!(hex)).unwrap();
             assert_eq!(color_ref(color), expected);

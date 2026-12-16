@@ -1,3 +1,6 @@
+import { useTheme } from "../theme";
+import { ThemeImage } from "./ThemeImage";
+import { stickerLabel } from "../theme-art";
 import { useFileActions } from "./attachmentActions";
 import { PhoneActions } from "./PhoneActions";
 import { MessageText } from "./MessageText";
@@ -60,6 +63,8 @@ export function MessageBubble({
   onForward: () => void;
 }) {
   const { t } = useTranslation();
+  const mint = useTheme().id === "mint";
+  const sticker = stickerLabel(message);
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null);
   const cancelHold = () => {
     if (hold.current) window.clearTimeout(hold.current.timer);
@@ -81,9 +86,10 @@ export function MessageBubble({
   const [savePhase, setSavePhase] = useState<"choosing" | "saving" | null>(null);
   const savingAs = savePhase !== null;
   const awaiting = message.status === "awaiting-acceptance";
+  const pending = message.status === "queued" || awaiting || message.status === "sending";
   const external = message.attachmentStorage === "external";
-  const missingAttachment =
-    !mine && message.kind !== "text" && message.status === "failed";
+  const missingAttachment = message.status === "cancelled" ||
+    (!mine && message.kind !== "text" && message.status === "failed");
   const canSave =
     !external || (message.folder ? canSaveFolders() : canSaveLargeFiles());
   const acceptFile = async () => {
@@ -131,7 +137,7 @@ export function MessageBubble({
     }
   };
   useEffect(() => {
-    if (message.kind !== "image" || external) return;
+    if (message.kind !== "image" || external || message.status === "queued") return;
     setImage(undefined);
     let alive = true;
     let objectUrl = "";
@@ -184,7 +190,7 @@ export function MessageBubble({
           <MessageText text={message.text ?? ""} onCopy={copyMessage} />
         ) : (
           <div
-            className={`attachment-bubble ${message.kind === "image" ? "image-bubble" : ""}`}
+            className={`attachment-bubble ${image ? "image-bubble" : ""}${sticker && image ? " sticker-bubble" : ""}`}
           >
             {message.kind === "image" && image ? (
               <button
@@ -208,7 +214,7 @@ export function MessageBubble({
               </button>
             ) : (
               <span className="file-icon">
-                {message.folder ? (
+                {mint ? <ThemeImage className="file-art" theme="mint" name={message.folder ? "folder" : "document"} /> : message.folder ? (
                   <FolderOpen size={25} />
                 ) : (
                   <FileText size={25} />
@@ -216,7 +222,7 @@ export function MessageBubble({
               </span>
             )}
             <div className="attachment-meta">
-              <strong>{message.fileName}</strong>
+              <strong title={message.fileName}>{sticker ? t("贴纸 · {{name}}", { name: t(sticker) }) : message.fileName}</strong>
               <span>
                 {readableSize(message.size)}
                 {message.folder &&
@@ -234,9 +240,7 @@ export function MessageBubble({
               <button
                 className="icon-button"
                 aria-label={t("下载 {{value}}", { value: message.fileName })}
-                disabled={
-                  message.status === "sending" || awaiting || missingAttachment
-                }
+                disabled={pending || missingAttachment}
                 onClick={() => void download()}
               >
                 <ArrowDownToLine size={18} />
@@ -263,6 +267,10 @@ export function MessageBubble({
             >
               {recovering ? (
                 t("等待重新连接")
+              ) : message.status === "queued" ? (
+                t("等待发送")
+              ) : message.status === "cancelled" ? (
+                t("已取消")
               ) : awaiting ? (
                 t("等待对方确认")
               ) : message.status === "sending" ? (
@@ -355,19 +363,18 @@ export function MessageBubble({
           )}
           {phone ? <button className="phone-message-more" aria-label={t("消息操作")} onClick={() => setActions(true)}><MoreHorizontal size={18} /></button> : <>
           {messageActions.map(({ label, Icon, run }) => (
-            <button key={label} className="message-forward-button" onClick={run}><Icon size={12} />{label}</button>
+            <button key={label} className="message-forward-button message-extra" onClick={run}><Icon size={12} />{label}</button>
           ))}
           <button
-            className="message-forward-button"
+            className="message-forward-button message-extra"
             aria-label={t("转发消息")}
             title={
-              message.status === "sending"
+              pending
                 ? t("传输完成后即可转发")
                 : t("转发给朋友")
             }
             disabled={
-              message.status === "sending" ||
-              awaiting ||
+              pending ||
               external ||
               !!message.folder ||
               missingAttachment
@@ -378,7 +385,7 @@ export function MessageBubble({
             {t("转发")}
           </button>
           <button
-            className="message-delete-button"
+            className="message-delete-button message-extra"
             aria-label={t("删除消息")}
             title={t(
               engine.storage.getStorageInfo
@@ -393,7 +400,7 @@ export function MessageBubble({
           {phone && actions && <PhoneActions title={t("消息操作")} close={() => setActions(false)} actions={[
             ...(preview?.opensDialog && message.kind === "file" ? [preview] : []),
             ...messageActions,
-            { label: t("转发消息"), Icon: Forward, run: onForward, disabled: message.status === "sending" || awaiting || external || !!message.folder || missingAttachment },
+            { label: t("转发消息"), Icon: Forward, run: onForward, disabled: pending || external || !!message.folder || missingAttachment },
             { label: t("删除消息"), Icon: Trash2, run: onDelete, danger: true },
           ]} />}
         </div>

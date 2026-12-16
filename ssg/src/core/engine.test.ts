@@ -280,7 +280,7 @@ describe("chat engine persistence and offline behavior", () => {
     engine.dismissError();
     expect(engine.getSnapshot().error).toBeNull();
   });
-  it("marks interrupted transmissions as failed when loading history", async () => {
+  it.each(["sending", "queued"] as const)("marks interrupted %s files as failed when loading history", async status => {
     const storage = adapter();
     const engine = await createChatEngine(storage);
     const target = peer();
@@ -291,7 +291,7 @@ describe("chat engine persistence and offline behavior", () => {
       kind: "file",
       fileName: "unfinished.zip",
       createdAt: Date.now(),
-      status: "sending",
+      status,
     });
     await engine.selectPeer(target);
     expect(engine.getSnapshot().messages[0]?.status).toBe("failed");

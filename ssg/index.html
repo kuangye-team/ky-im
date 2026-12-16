@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover__ANDROID_ZOOM_LIMIT__" />
-    <meta name="theme-color" content="#4b61ee" />
+    <meta name="theme-color" content="#f1f5f8" />
     <meta
       name="description"
       content="蜂鸟，轻快连接，自在分享。无需注册，与身边的人聊天、分享照片和文件。"
@@ -17,13 +17,12 @@
       // Apply the saved palette before the first paint, including the loading screen.
       (() => {
         const config = __THEME_CONFIG__;
-        const icons = __THEME_ICONS__;
         let selected = config.defaultTheme;
         try {
           selected = localStorage.getItem(config.storageKey) || selected;
         } catch {}
         const theme =
-          config.options.find((item) => item.id === selected) ||
+          config.options.find((item) => item.id === selected || item.previous.includes(selected)) ||
           config.options[0];
         const root = document.documentElement;
         root.dataset.theme = theme.id;
@@ -34,9 +33,6 @@
         root.style.backgroundColor = "var(--header-start)";
         document.querySelector('meta[name="theme-color"]').content =
           theme.colors["--header-start"];
-        document.querySelector('link[rel="icon"]').href =
-          icons[theme.id].favicon;
-        root.style.setProperty("--brand-bird", `url("${icons[theme.id].bird}")`);
       })();
     </script>
     <!-- 首屏 loading 完全内嵌，脚本/CSS 下载前即可显示，无外部素材依赖。 -->
@@ -116,7 +112,6 @@
       #boot-loading .boot-symbol svg {
         width: 40px;
         height: 40px;
-        color: var(--primary);
       }
       #boot-loading h1 {
         margin: 0;

@@ -1,46 +1,23 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { Check, Palette } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, ChevronDown, Palette } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { THEME_CONFIG, readThemePreference } from "../theme-config";
+import { THEME_CONFIG } from "../theme-config";
+import { useTheme } from "../theme";
+import { ThemeCourier, ThemeImage, TideScene } from "./ThemeImage";
 import { Modal } from "./Modal";
-import { syncDesktopTheme } from "../desktop-window";
-import { themeIcons } from "virtual:app-icons";
 
-export function ThemeSelector({ row = false }: { row?: boolean } = {}) {
+export function ThemeSelector({ row = false, iconOnly = false }: { row?: boolean; iconOnly?: boolean } = {}) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(readThemePreference);
+  const { id: selected, select } = useTheme();
   const trigger = useRef<HTMLButtonElement>(null);
-  const current = THEME_CONFIG.options.find((theme) => theme.id === selected)!;
-
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.dataset.theme = current.id;
-    syncDesktopTheme(current);
-    root.style.colorScheme = current.scheme;
-    for (const [name, value] of Object.entries(current.colors)) {
-      root.style.setProperty(name, value);
-    }
-    document
-      .querySelector('meta[name="theme-color"]')
-      ?.setAttribute("content", current.colors["--header-start"]);
-    document
-      .querySelector('link[rel="icon"]')
-      ?.setAttribute("href", themeIcons[current.id].favicon);
-    root.style.setProperty("--brand-bird", `url("${themeIcons[current.id].bird}")`);
-    try {
-      localStorage.setItem(THEME_CONFIG.storageKey, current.id);
-    } catch {
-      // The current session can still change themes when storage is unavailable.
-    }
-  }, [current]);
-
+  const current = THEME_CONFIG.options.find(theme => theme.id === selected)!;
   return (
     <>
       <button
         ref={trigger}
         type="button"
-        className="theme-trigger"
+        className={iconOnly ? "theme-trigger theme-icon" : "theme-trigger"}
         aria-label={t("切换主题")}
         aria-description={t("正在使用 {{theme}}", { theme: t(current.name) })}
         title={t("切换主题")}
@@ -50,14 +27,14 @@ export function ThemeSelector({ row = false }: { row?: boolean } = {}) {
       >
         <Palette size={16} aria-hidden="true" />
         {row && <strong>{t("主题")}</strong>}
-          <span>{t(current.name)}</span>
+        {!iconOnly && <span>{t(current.name)}</span>}
+        {!iconOnly && <ChevronDown size={13} aria-hidden="true" />}
       </button>
       <Modal
         open={open}
         onClose={() => setOpen(false)}
         onCloseAutoFocus={() => trigger.current?.focus()}
         title={t("换一种心情")}
-        description={t("选一套喜欢的配色，让每次相遇都有好心情。")}
         className="theme-modal"
       >
         <div className="theme-grid" role="group" aria-label={t("选择主题")}>
@@ -68,32 +45,12 @@ export function ThemeSelector({ row = false }: { row?: boolean } = {}) {
               className="theme-card"
               aria-label={t(theme.name)}
               aria-pressed={selected === theme.id}
-              onClick={() => setSelected(theme.id)}
+              onClick={() => select(theme.id)}
             >
-              <span
-                className="theme-preview"
-                data-theme={theme.id}
-                style={theme.colors as CSSProperties}
-                aria-hidden="true"
-              >
-                <span className="theme-preview-bar">
-                  <i />
-                  <i />
-                  <i />
-                </span>
-                <span className="theme-preview-body">
-                  <span className="theme-preview-nav">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                  <span className="theme-preview-chat">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
-                </span>
+              <span className={`theme-preview preview-${theme.id}`} aria-hidden="true">
+                {theme.id === "sky" && <ThemeImage className="coast" theme="sky" name="coast" />}
+                {theme.id === "tide" && <TideScene />}
+                <ThemeCourier theme={theme.id} />
               </span>
               <span className="theme-card-copy">
                 <span>

@@ -3,6 +3,8 @@ import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { AppWindow, ChevronUp, ExternalLink, Eye, Play } from "lucide-react";
 import mime from "mime";
+import { MAX_BUFFERED_FILE_BYTES } from "../config";
+import { imageTypes } from "../core/transfers/io";
 import type { Message, StorageAdapter } from "../core/types";
 import type { PhoneAction } from "./PhoneActions";
 import MediaPlayer from "./MediaPlayer";
@@ -46,14 +48,16 @@ export function useFileActions({ message, storage, onNotice }: FileActionProps, 
     { label: t("打开方式"), Icon: AppWindow, run: chooseApp },
   ] : [];
   const name = message.fileName || "";
-  if (message.kind === "image") {
-    return { openActions, preview: {
-      label: t("预览"), Icon: Eye, opensDialog: true,
-      run: () => setPreview({ kind: "image", id: message.id, name, mime: message.mimeType || "", blob: image }),
-    } };
-  }
   const declared = message.mimeType?.split(";")[0].trim().toLowerCase();
   const inferred = mime.getType(name);
+  const typeHint = !declared || declared === "application/octet-stream" ? inferred : declared;
+  if (message.kind === "image" || imageTypes.test(typeHint || "")) {
+    if ((message.size ?? 0) > MAX_BUFFERED_FILE_BYTES) return { openActions };
+    return { openActions, preview: {
+      label: t("预览"), Icon: Eye, opensDialog: true,
+      run: () => setPreview({ kind: "image", id: message.id, name, mime: typeHint || "", blob: image }),
+    } };
+  }
   const isMedia = (type?: string | null) => type?.startsWith("audio/") || type?.startsWith("video/");
   if (!isMedia(declared) && (isTextType(declared) || isTextType(inferred) || textFileName.test(name) || plainFileName.test(name))) {
     return { openActions, preview: {
@@ -79,8 +83,8 @@ export function useFileActions({ message, storage, onNotice }: FileActionProps, 
 }
 
 export function FileMenuActions({ children, ...props }: FileActionProps & {
-  children: (actions: MenuAction[]) => ReactNode;
+  children: (actions: MenuAction[], preview: MenuAction | undefined, playing: boolean) => ReactNode;
 }) {
   const { preview, openActions, player } = useFileActions(props);
-  return <>{children(preview ? [preview, ...openActions] : openActions)}{player}</>;
+  return <>{children(preview ? [preview, ...openActions] : openActions, preview, !!player)}{player}</>;
 }

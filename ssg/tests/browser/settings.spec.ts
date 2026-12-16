@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
-test("系统配置自动应用，服务器通过弹窗添加和编辑", async ({ page }) => {
+test("系统设置自动应用，服务器通过弹窗添加和编辑", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "系统配置", exact: true }).click();
+  await page.getByRole("button", { name: "系统设置", exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await expect(page.getByRole("heading", { name: "系统配置" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "系统设置" })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "保存设置", exact: true }),
   ).toHaveCount(0);
@@ -218,7 +218,7 @@ test("一个服务器连不上时仍能通过另一个服务器发现和聊天",
   }
 });
 
-test("系统配置列表和编辑弹窗在手机宽度下不会横向溢出", async ({ page }) => {
+test("系统设置列表和编辑弹窗在手机宽度下不会横向溢出", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/settings");
   const { expectNoHorizontalOverflow } = await import("./helpers");

@@ -370,75 +370,96 @@ export function StoragePage({
                 const name =
                   file.fileName ||
                   (file.kind === "image" ? t("图片") : t("未命名文件"));
+                const checkbox = showChecks && (
+                  <input
+                    type="checkbox"
+                    aria-label={t("选择 {{name}}", { name })}
+                    checked={selected.has(file.id)}
+                    disabled={busy}
+                    onChange={() => toggleFile(file.id)}
+                  />
+                );
+                const description = (
+                  <span className="large-file-description">
+                    <strong title={name}>{name}</strong>
+                    <span>
+                      {conversation?.remark || conversation?.peer.name || t("聊天附件")}
+                      <i>·</i>
+                      {new Date(file.createdAt).toLocaleDateString(i18n.language)}
+                      {file.status === "sending" && <em>{t("传输中")}</em>}
+                    </span>
+                  </span>
+                );
+                const size = <span className="large-file-size">{readableSize(file.size)}</span>;
+                const className = showChecks && selected.has(file.id) ? "is-selected" : "";
+                if (phone && selecting) return (
+                  <li key={file.id} className={className}>
+                    <label className="large-file-select">
+                      <span className="large-file-check">{checkbox}</span>
+                      {description}
+                      {size}
+                    </label>
+                  </li>
+                );
+                const FileIcon = file.folder ? FolderOpen : file.kind === "image" ? ImageIcon : File;
                 return (
-                  <li
-                    key={file.id}
-                    className={showChecks && selected.has(file.id) ? "is-selected" : ""}
-                  >
-                    {showChecks && <label className="large-file-check">
-                      <input
-                        type="checkbox"
-                        aria-label={t("选择 {{name}}", { name })}
-                        checked={selected.has(file.id)}
-                        disabled={busy}
-                        onChange={() => toggleFile(file.id)}
-                      />
-                    </label>}
-                    <span className="large-file-icon" aria-hidden="true">
-                      {file.folder ? <FolderOpen size={21} /> : file.kind === "image" ? (
-                        <ImageIcon size={21} />
-                      ) : (
-                        <File size={21} />
-                      )}
-                    </span>
-                    <div className="large-file-description">
-                      <strong title={name}>{name}</strong>
-                      <span>
-                        {conversation?.remark ||
-                          conversation?.peer.name ||
-                          t("聊天附件")}
-                        <i>·</i>
-                        {new Date(file.createdAt).toLocaleDateString(
-                          i18n.language,
+                  <li key={file.id} className={className}>
+                    {!phone && <label className="large-file-check">{checkbox}</label>}
+                    <FileMenuActions message={file} storage={engine.storage} onNotice={onNotice}>
+                      {(actions, preview, playing) => <>
+                        {preview ? (
+                          <button
+                            type="button"
+                            className="large-file-preview"
+                            aria-label={`${preview.label} ${name}`}
+                            title={preview.label}
+                            aria-haspopup={preview.opensDialog ? "dialog" : undefined}
+                            aria-expanded={preview.opensDialog ? undefined : playing}
+                            disabled={moving || resetting || deleting}
+                            onClick={preview.run}
+                          >
+                            <span className="large-file-icon" aria-hidden="true"><preview.Icon size={21} /></span>
+                            {description}
+                          </button>
+                        ) : (
+                          <>
+                            <span className="large-file-icon" aria-hidden="true"><FileIcon size={21} /></span>
+                            {description}
+                          </>
                         )}
-                        {file.status === "sending" && <em>{t("传输中")}</em>}
-                      </span>
-                    </div>
-                    <span className="large-file-size">
-                      {readableSize(file.size)}
-                    </span>
-                    {(!phone || !selecting) && <FileMenuActions message={file} storage={engine.storage} onNotice={onNotice}>{actions => (
-                      <div className="large-file-actions">
-                        <FileActionsMenu fileName={name} actions={actions} />
-                        <button
-                          className="icon-button large-file-download"
-                          aria-label={t("下载 {{name}}", { name })}
-                          title={
-                            downloading === file.id
-                              ? t("正在准备下载…")
-                              : t("下载文件")
-                          }
-                          aria-busy={downloading === file.id}
-                          disabled={busy}
-                          onClick={() => void downloadFile(file)}
-                        >
-                          {downloading === file.id ? (
-                            <LoaderCircle size={17} className="history-spinner" />
-                          ) : (
-                            <Download size={17} />
-                          )}
-                        </button>
-                        {!phone && <button
-                          className="icon-button large-file-delete"
-                          aria-label={t("删除 {{name}}", { name })}
-                          title={t("删除文件及对应消息")}
-                          disabled={busy}
-                          onClick={() => confirmDeletion([file])}
-                        >
-                          <Trash2 size={17} />
-                        </button>}
-                      </div>
-                    )}</FileMenuActions>}
+                        {size}
+                        <div className="large-file-actions">
+                          <FileActionsMenu fileName={name} actions={actions} />
+                          <button
+                            className="icon-button large-file-download"
+                            aria-label={t("下载 {{name}}", { name })}
+                            title={
+                              downloading === file.id
+                                ? t("正在准备下载…")
+                                : t("下载文件")
+                            }
+                            aria-busy={downloading === file.id}
+                            disabled={busy}
+                            onClick={() => void downloadFile(file)}
+                          >
+                            {downloading === file.id ? (
+                              <LoaderCircle size={17} className="history-spinner" />
+                            ) : (
+                              <Download size={17} />
+                            )}
+                          </button>
+                          {!phone && <button
+                            className="icon-button large-file-delete"
+                            aria-label={t("删除 {{name}}", { name })}
+                            title={t("删除文件及对应消息")}
+                            disabled={busy}
+                            onClick={() => confirmDeletion([file])}
+                          >
+                            <Trash2 size={17} />
+                          </button>}
+                        </div>
+                      </>}
+                    </FileMenuActions>
                   </li>
                 );
               })}

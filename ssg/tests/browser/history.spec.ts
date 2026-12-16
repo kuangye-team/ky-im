@@ -187,12 +187,9 @@ test("聊天记录与存储管理独立，文件下载、多选及大文件清�
   await expect(page.locator(".large-files-section")).toHaveCount(0);
   await expect(page.getByText("大文件数", { exact: true })).toHaveCount(0);
   await expect(page.locator(".main-nav > button")).toHaveText([
-    "聊天消息",
-    "在线设备0",
-    "聊天记录",
-    "存储管理",
-    "系统配置",
-  ]);
+    "聊天消息", /^在线设备\s*0$/, "聊天记录", "存储管理",
+  ], { useInnerText: true });
+  await expect(page.locator(".sidebar-bottom").getByRole("button", { name: "系统设置" })).toBeVisible();
   const exportButton = page.getByRole("button", { name: "导出记录", exact: true });
   const clearButton = page.getByRole("button", { name: "清空记录", exact: true });
   await expect(exportButton).toHaveText("导出记录");

@@ -200,17 +200,16 @@ test("两个独立浏览器可发现、传输内容、更新资料，并保留�
       name: "联系人资料",
       exact: true,
     });
-    await expect(sidebar).toBeVisible();
+    await expect(sidebar).toBeHidden();
     await expect(contactDialog).toBeHidden();
     const detailsToggle = alice.getByRole("button", {
       name: "查看联系人资料",
       exact: true,
     });
     await detailsToggle.click();
-    await expect(sidebar).toBeHidden();
-    await expect(contactDialog).toBeHidden();
-    await detailsToggle.click();
     await expect(sidebar).toBeVisible();
+    await detailsToggle.click();
+    await expect(sidebar).toBeHidden();
     await expect(contactDialog).toBeHidden();
     const contact = await openContact(alice);
     await expectPeerNumberCopy(alice, contact);
@@ -256,7 +255,7 @@ test("两个独立浏览器可发现、传输内容、更新资料，并保留�
     await openPeer(alice, charlieName);
     await sendText(alice, "这段会话稍后清空");
     await expect(
-      charlie.getByText("这段会话稍后清空", { exact: true }),
+      charlie.getByRole("log").getByText("这段会话稍后清空", { exact: true }),
     ).toBeVisible();
     await charlieContext.close();
     await openPeer(alice, updatedBob);

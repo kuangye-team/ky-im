@@ -114,69 +114,8 @@
     transition: none;
   }
 }
-html[lang="en"] .brand > span:last-child {
-  font-size: 19px;
-}
-html[lang="en"] .sidebar-note strong {
-  line-height: 1.5;
-}
-html[lang="en"] .welcome h1 {
-  font-size: clamp(22px, 2.3vw, 32px);
-}
-html[lang="en"] .profile-number {
-  overflow-wrap: anywhere;
-}
-@media (max-width: 700px) {
-  .language-selector {
-    gap: 5px;
-    min-height: 34px;
-    padding: 6px 8px;
-    font-size: 11px;
-  }
-  html[lang="en"] .brand > span:last-child {
-    font-size: 16px;
-  }
-}
-@media (max-width: 420px) {
-  .language-selector {
-    gap: 4px;
-    font-size: 10px;
-    padding: 6px;
-  }
-  .language-selector > svg:first-child {
-    width: 14px;
-  }
-  html[lang="en"] .brand > span:last-child {
-    font-size: 14px;
-  }
-}
-
-/* Longer English labels must not push header controls off narrow screens. */
-@media (max-width: 680px) {
-  html[lang="en"] .brand > span:last-child {
-    display: none;
-  }
-  html[lang="en"] .brand {
-    min-width: 34px;
-  }
-}
-@media (max-width: 360px) {
-  .brand > span:last-child {
-    display: none;
-  }
-}
-
-/* Allow longer labels to wrap while keeping values and controls on the right. */
-@media (min-width: 1251px) {
-  html[lang="en"] .workspace:has(> .detail-panel) {
-    grid-template-columns: 282px minmax(300px, 1fr) 264px;
-  }
-}
-@media (min-width: 1600px) {
-  html[lang="en"] .workspace:has(> .detail-panel) {
-    grid-template-columns: 310px minmax(350px, 1fr) 264px;
-  }
-}
+html[lang="en"] .brand { font-size: 17px; letter-spacing: 0; gap: 6px; }
+html[lang="en"] .welcome h2 { letter-spacing: 0; }
 html[lang="en"] .contact-field-label {
   flex: 0 1 auto;
   line-height: 1.5;

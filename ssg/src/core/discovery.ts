@@ -267,6 +267,12 @@ export class DeviceDiscovery {
   }
   checkHeartbeat(resumed = false) {
     const socket = this.session;
+    if (resumed && (!socket || socket.readyState > DISCOVERY_OPEN)) {
+      // A background disconnect can leave the next discovery retry minutes away.
+      if (socket) this.disconnect();
+      this.connect(true);
+      return;
+    }
     if (!socket || socket.readyState !== DISCOVERY_OPEN) return;
     const now = Date.now();
     const delayed =

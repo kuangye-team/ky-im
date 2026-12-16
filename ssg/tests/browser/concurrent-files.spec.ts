@@ -56,3 +56,41 @@ test("多个文件同时等待确认，可追加、独立拒收、交错接收�
     await b.close();
   }
 });
+
+test("超过八个文件时排队，取消等待项后其余文件依次送达", async ({ page: sender, browser, baseURL }) => {
+  const receiver = await browser.newPage({ locale: "zh-CN" });
+  try {
+    await sender.goto("/");
+    await setProfile(sender, "批量发送方");
+    await receiver.goto(baseURL!);
+    await setProfile(receiver, "批量接收方");
+    await openPeer(sender, "批量接收方");
+    await openPeer(receiver, "批量发送方");
+    const files = Array.from({ length: 12 }, (_, i) => ({
+      name: `附件-${String(i + 1).padStart(2, "0")}.txt`,
+      mimeType: "text/plain",
+      buffer: Buffer.from("内容 " + i),
+    }));
+    await sender.getByLabel("选择文件", { exact: true }).setInputFiles(files);
+    const accept = receiver.getByRole("button", { name: "接收", exact: true });
+    await expect(accept).toHaveCount(8);
+    await expect(sender.getByText("等待发送", { exact: true })).toHaveCount(4);
+    const waiting = sender.locator(".message-row").filter({ hasText: files[8].name });
+    await expect(waiting.getByRole("button", { name: "转发消息" })).toBeDisabled();
+    await expect(waiting.getByRole("button", { name: /下载/ })).toBeDisabled();
+    await waiting.scrollIntoViewIfNeeded();
+    await sender.screenshot({ path: "../temp/screenshot/file-queue-waiting.png", animations: "disabled" });
+    await waiting.getByRole("button", { name: "取消", exact: true }).click();
+    await expect(waiting).toContainText("已取消");
+    await expect(sender.getByText("等待发送", { exact: true })).toHaveCount(3);
+    await expect(accept).toHaveCount(8);
+    for (let i = 0; i < 11; i++) await accept.first().click();
+    await expect(sender.getByText("已送达", { exact: true })).toHaveCount(11);
+    await expect(sender.getByText("等待发送", { exact: true })).toHaveCount(0);
+    await expect(receiver.locator(".message-row")).toHaveCount(11);
+    await expect(receiver.getByRole("log")).not.toContainText(files[8].name);
+    await expect(sender.getByText("发送失败", { exact: true })).toHaveCount(0);
+  } finally {
+    await receiver.close();
+  }
+});

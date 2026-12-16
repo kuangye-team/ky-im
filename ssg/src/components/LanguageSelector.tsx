@@ -6,7 +6,7 @@ import { setLanguagePreference, useLanguagePreference } from "../i18n";
 import { isLanguagePreference } from "../i18n/language";
 
 export function LanguageSelector({ row = false }: { row?: boolean } = {}) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const selected = useLanguagePreference();
   const current = LANGUAGE_CONFIG.options.find(
     (option) => option.value === selected,
@@ -22,7 +22,7 @@ export function LanguageSelector({ row = false }: { row?: boolean } = {}) {
         >
           <Languages size={16} aria-hidden="true" />
           {row && <strong>{t("语言")}</strong>}
-          <span>{t(current.label)}</span>
+          <span>{!row && selected === "system" ? (i18n.language === "zh-CN" ? "中文" : "English") : t(current.label)}</span>
           <ChevronDown
             size={12}
             className="language-chevron"

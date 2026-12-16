@@ -17,6 +17,7 @@ Hummingbird is a local-network chat and file-sharing app for browsers, PWAs, And
 
 All clients show discovered devices in the chat list. Contacts found by number are saved locally, so you can reopen their chats after a refresh. Android uses the same chat engine. Its universal APK includes ARM64 and ARMv7, and received attachments can be saved to a folder selected on the phone. [Android build and verification](docs/android.md)
 
+
 ## Architecture
 
 The signaling service introduces devices and helps them establish a connection. Messages and files travel between authenticated peers. When the optional server relay is enabled, it forwards encrypted traffic. The server stores no chat history.

@@ -111,6 +111,26 @@ for (const [sender, receiver, mode] of [
   });
 }
 
+test("native file queue drains multiple batches over TCP", async ({ browser, baseURL }) => {
+  const p = await pair(browser, baseURL!, ["desktop", "desktop"], "tcp"), [a, b] = p.pages;
+  try {
+    await auto(b);
+    const names = Array.from({ length: 20 }, (_, i) => `batch-${i}.txt`);
+    await a.evaluate(async names => {
+      const e = (window as any).engine;
+      const files = names.map(name => new File([name], name));
+      await Promise.all([e.sendFiles(files.slice(0, 10)), e.sendFiles(files.slice(10))]);
+    }, names);
+    for (const page of p.pages) {
+      expect(await page.evaluate(async () => {
+        const e = (window as any).engine;
+        const files = e.getSnapshot().messages.filter((m: any) => m.fileName && m.status === "delivered");
+        return Promise.all(files.map(async (file: any) => (await e.getAttachment(file.id)).text()));
+      })).toEqual(expect.arrayContaining(names));
+    }
+  } finally { await p.close(); }
+});
+
 test("native folders preserve empty entries, nested files and save acknowledgments", async ({ browser, baseURL }) => {
   const p = await pair(browser, baseURL!, ["desktop", "desktop"], "tcp"), [a, b] = p.pages;
   try {

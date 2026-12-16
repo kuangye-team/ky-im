@@ -106,7 +106,8 @@ export class ChatHistory {
         // Interrupted transmissions do not remain permanently stuck after a reload.
         for (const message of messages) {
           if (
-            (message.status === "sending" ||
+            (message.status === "queued" ||
+              message.status === "sending" ||
               message.status === "sent" ||
               message.status === "awaiting-acceptance") &&
             !this.host.transfers.has(message.id)
@@ -212,10 +213,12 @@ export class ChatHistory {
       await this.storage.saveConversation(conversation);
       const messages =
         this.cache.get(peer.id) ?? (await this.storage.getMessages(peer.id));
-      const nextMessages = [
-        ...messages.filter((m) => m.id !== message.id),
-        message,
-      ].sort((a, b) => a.createdAt - b.createdAt);
+      // A batch can share a timestamp. Keep its order as each file changes state.
+      const nextMessages = messages.slice();
+      const index = nextMessages.findIndex(m => m.id === message.id);
+      if (index === -1) nextMessages.push(message);
+      else nextMessages[index] = message;
+      nextMessages.sort((a, b) => a.createdAt - b.createdAt);
       this.cache.set(peer.id, nextMessages);
       this.host.patch({
         conversations: [

@@ -35,7 +35,7 @@ import {
   type TransportChannel
 } from "../network";
 
-import type { FileProgress, FileTaskExecutor, TransferLink as PeerLink, TransferHost } from './types';
+import type { FileProgress, TransferLink as PeerLink, TransferHost } from './types';
 type Timer = ReturnType<typeof setTimeout>;
 
 /** Owns transfer tasks; bulk payloads stay in the selected browser/native execution path. */
@@ -48,6 +48,7 @@ export class TransferService {
   constructor(private readonly host: TransferHost) {
     this.sender = new TransferSender({
       host, outgoing: this.outgoing,
+      register: task => this.registerOutgoing(task),
       sendControl: (channel, packet) => this.sendControl(channel, packet),
       waitForBuffer: channel => this.waitForBuffer(channel),
       waitForTransfer: (id, ready, timeout, reason, metric) => this.waitForTransfer(id, ready, timeout, reason, metric),
@@ -57,6 +58,35 @@ export class TransferService {
       resumeOutgoing: (transfer, deadline) => this.resumeOutgoing(transfer, deadline),
       handleData: (link, raw) => this.handleData(link, raw),
     });
+  }
+
+  // The insertion-ordered task map is also the per-peer FIFO. A file keeps its
+  // place through negotiation, recovery and the final save receipt.
+  private registerOutgoing(task: OutgoingTransfer): Promise<void> | undefined {
+    this.outgoing.set(task.message.id, task);
+    if (task.message.kind === "text") return;
+    let count = 0;
+    for (const other of this.outgoing.values()) {
+      if (other.peerId !== task.peerId || other.message.kind === "text") continue;
+      if (++count > TRANSFER_CONFIG.maxIncomingFiles)
+        return new Promise<void>(resolve => { task.dequeue = resolve; });
+    }
+  }
+
+  private removeOutgoing(task: OutgoingTransfer) {
+    if (!this.outgoing.delete(task.message.id) || task.message.kind === "text") return;
+    if (task.dequeue) {
+      // Removing a waiter doesn't free a slot. Let its sender observe cancellation.
+      task.dequeue();
+      return;
+    }
+    for (const next of this.outgoing.values()) {
+      if (next.peerId === task.peerId && next.dequeue) {
+        next.dequeue();
+        next.dequeue = undefined;
+        break;
+      }
+    }
   }
 
   hasPending() { return this.incoming.size > 0 || this.outgoing.size > 0 || this.sender.isPreparing(); }
@@ -97,7 +127,7 @@ export class TransferService {
     if (outgoing) {
       clearTimeout(outgoing.timer);
       this.notifyFileCancellation(id, outgoing);
-      this.outgoing.delete(id);
+      this.removeOutgoing(outgoing);
       outgoing.interrupt?.();
       outgoing.wake?.();
     }
@@ -236,7 +266,7 @@ export class TransferService {
     return trace ? pending.finally(() => trace.record("windowWait", performance.now() - started)) : pending;
   }
 
-  private async failOutgoing(id: string, reason: string) {
+  private async failOutgoing(id: string, reason: string, status: "failed" | "cancelled" = "failed") {
     const transfer = this.outgoing.get(id);
     // A channel-close callback may already have queued the failure update.
     if (!transfer) {
@@ -247,18 +277,18 @@ export class TransferService {
       peerId: transfer.peerId,
       detail: `${id}: ${reason}`,
     });
-    this.outgoing.delete(id);
+    this.removeOutgoing(transfer);
     transfer.native?.cancel(id);
     transfer.failureReason = reason;
     transfer.interrupt?.();
     transfer.wake?.();
-    if (transfer.message.kind !== "text")
+    if (transfer.message.kind !== "text" && transfer.channel)
       this.notifyTransferError(transfer.peerId, id, reason);
     clearTimeout(transfer.timer);
     this.progress(id, null);
     await this.host.history.recordMessage({
       ...transfer.message,
-      status: "failed",
+      status,
       error: reason,
     }).catch((error) => this.host.showError(error));
   }
@@ -502,7 +532,7 @@ export class TransferService {
       )
         return;
       if (packet.type === "file-accept") {
-        if (transfer.accepted) return;
+        if (transfer.accepted || transfer.channel !== channel || transfer.receiverBusy) return;
         transfer.accepted = true;
         transfer.streaming = packet.streaming === true;
         transfer.resumable = transfer.resumeOffered === true;
@@ -561,7 +591,7 @@ export class TransferService {
       try {
         await this.host.history.recordMessage({ ...outgoing.message, status: "delivered" });
         if (this.outgoing.get(packet.id) === outgoing)
-          this.outgoing.delete(packet.id);
+          this.removeOutgoing(outgoing);
         outgoing.acknowledged = true;
         outgoing.wake?.();
         this.progress(packet.id, null);
@@ -572,9 +602,16 @@ export class TransferService {
       return;
     }
     if (packet.type === "transfer-error") {
+      const transfer = this.outgoing.get(packet.id);
+      if (packet.code === "busy" && transfer?.peerId === link.peerId &&
+          transfer.message.kind !== "text" && !transfer.accepted && transfer.channel === channel) {
+        // No receiver task exists yet. Keep this ID usable for a later offer.
+        transfer.receiverBusy = true;
+        transfer.wake?.();
+        return;
+      }
       this.rememberCancellation(link, packet.id);
       channel.cancelTransfer?.(packet.id);
-      const transfer = this.outgoing.get(packet.id);
       if (transfer?.peerId === link.peerId)
         await this.failOutgoing(packet.id, packet.message);
       if (this.incoming.get(packet.id)?.peerId === link.peerId)
@@ -761,6 +798,7 @@ export class TransferService {
         this.sendControl(channel, {
           type: "transfer-error",
           id: packet.id,
+          code: "busy",
           message: "接收任务过多，请稍后重试",
         });
         return;
@@ -1152,7 +1190,8 @@ export class TransferService {
     if (this.incoming.has(id)) this.rejectFile(id, "文件传输已取消");
     const outgoing = this.outgoing.get(id);
     if (outgoing) {
-      await this.failOutgoing(id, "文件传输已取消");
+      const queued = !outgoing.channel && outgoing.message.kind !== "text";
+      await this.failOutgoing(id, "文件传输已取消", queued ? "cancelled" : "failed");
     }
   }
 
@@ -1238,7 +1277,7 @@ export class TransferService {
       if (transfer.peerId === peerId) {
         clearTimeout(transfer.timer);
         this.notifyFileCancellation(id, transfer);
-        this.outgoing.delete(id);
+        this.removeOutgoing(transfer);
         transfer.interrupt?.();
         transfer.wake?.();
         this.progress(id, null);
@@ -1247,10 +1286,10 @@ export class TransferService {
 
   private notifyFileCancellation(
     id: string,
-    transfer: { peerId: string; message: Message; native?: FileTaskExecutor; },
+    transfer: IncomingTransfer | OutgoingTransfer,
   ) {
     transfer.native?.cancel(id);
-    if (transfer.message.kind !== "text")
+    if (transfer.message.kind !== "text" && ("chunks" in transfer || transfer.channel))
       this.notifyTransferError(transfer.peerId, id, "文件传输已取消");
   }
 

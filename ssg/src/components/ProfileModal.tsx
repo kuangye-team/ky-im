@@ -14,7 +14,7 @@ import type { Profile, ChatSnapshot } from "../core/types";
 import { Modal } from "./Modal";
 import { OwnNumber } from "./OwnNumber";
 import { MyStatus } from "./MyStatus";
-import { Avatar } from "./Avatar";
+import { Avatar, AvatarArt } from "./Avatar";
 
 type ProfileFormProps = {
   onClose: () => void;
@@ -104,7 +104,7 @@ export function ProfileForm({ onClose, profile, snap, engine, onNotice }: Profil
                   key={value}
                   onClick={() => setAvatar(value)}
                 >
-                  {value}
+                  <AvatarArt value={value} />
                 </button>
               ))}
             </div>

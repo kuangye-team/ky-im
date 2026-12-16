@@ -25,7 +25,7 @@ export type Message = {
   mimeType?: string;
   size?: number;
   createdAt: number;
-  status: "awaiting-acceptance" | "sending" | "sent" | "delivered" | "failed";
+  status: "queued" | "awaiting-acceptance" | "sending" | "sent" | "delivered" | "failed" | "cancelled";
   /** External exports retain metadata only; managed payloads belong to local storage. */
   attachmentStorage?: "external" | "managed";
   /** A folder retains its directory structure in managed storage or an external destination. */

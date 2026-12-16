@@ -117,6 +117,20 @@ test("从共享文件和存储管理打开文本附件", async ({ page, isMobile
   } else {
     await page.getByRole("button", { name: "存储管理", exact: true }).click();
   }
+  const view = page.getByRole("button", { name: "查看 书单.MD" });
+  await view.getByText("书单.MD", { exact: true }).click();
+  await expect(dialog.getByRole("region")).toHaveText(markdown);
+  await dialog.getByRole("button", { name: "关闭" }).click();
+  if (isMobile) {
+    await page.getByRole("button", { name: "选择文件" }).click();
+    await expect(view).toHaveCount(0);
+    await page.getByText("书单.MD", { exact: true }).click();
+    await expect(page.getByRole("checkbox", { name: "选择 书单.MD" })).toBeChecked();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("button", { name: "取消", exact: true }).click();
+  } else {
+    await expect(page.getByRole("checkbox", { name: "选择 书单.MD" })).not.toBeChecked();
+  }
   await page.getByRole("button", { name: "更多文件操作 书单.MD" }).click();
   await page.getByRole("menuitem", { name: "查看", exact: true }).click();
   await expect(dialog.getByRole("region")).toHaveText(markdown);

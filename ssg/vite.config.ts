@@ -6,6 +6,7 @@ import { THEME_CONFIG } from "./src/theme-config";
 import { minify } from "html-minifier-terser";
 import { VitePWA } from "vite-plugin-pwa";
 import { appIcons, brandSvg } from "./build/app-icons";
+import { themePacks } from "./build/theme-packs";
 import { cloudflareEnv } from "./build/cloudflare-env";
 
 export default defineConfig(({ mode }) => {
@@ -41,6 +42,7 @@ export default defineConfig(({ mode }) => {
       // Cached dependencies now live outside node_modules; skip React transforms for them.
       react({ exclude: [/\/node_modules\//, /\/temp\/cache\//] }),
       appIcons(),
+      themePacks(),
       VitePWA({
         disable: native,
         // The app prompts before activating an update or reloading an open window.
@@ -54,7 +56,7 @@ export default defineConfig(({ mode }) => {
           maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
           // Control first-time visits too, while updated workers still wait for consent.
           clientsClaim: true,
-          globPatterns: ["**/*.{js,css,html,svg,png,woff2}"],
+          globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,zip}"],
           navigateFallbackDenylist: [/^\/api(?:\/|$)/],
           // Only the application shell is cached; signaling stays on the network.
           runtimeCaching: [],

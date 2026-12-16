@@ -191,7 +191,7 @@ test("手机资料页、聊天操作、设备列表和聊天输入均可使用�
     await expect(row).toHaveAccessibleDescription("在线");
     await expect(row.getByText("在线", { exact: true })).toBeVisible();
     await expect(row).toContainText("离开会话后的新消息");
-    await expect(row.locator(".phone-peer-end b")).toHaveText("1");
+    await expect(row.locator(".peer-end b")).toHaveText("1");
     await row.click();
     await expect(page.locator(".phone-tabs")).toHaveCount(0);
     const box = page.getByRole("textbox", { name: "消息内容" });
@@ -201,7 +201,7 @@ test("手机资料页、聊天操作、设备列表和聊天输入均可使用�
     await expect(box).toHaveValue("第一行\nsecond");
     await page.goBack();
     await expect(row).toContainText("草稿");
-    await expect(row.locator(".phone-peer-end b")).toHaveCount(0);
+    await expect(row.locator(".peer-end b")).toHaveCount(0);
     await row.click();
     await page.reload();
     await expect(box).toHaveValue("第一行\nsecond");
@@ -234,6 +234,51 @@ test("手机资料页、聊天操作、设备列表和聊天输入均可使用�
   } finally {
     await peerContext.close();
   }
+});
+
+test("消息与设备页隐藏主题入口，我的偏好值靠右对齐", async ({ page }) => {
+  await page.goto("/");
+  const theme = page.getByRole("button", { name: "切换主题" });
+  await expect(page.locator(".phone-head h1")).toHaveText("消息");
+  await expect(theme).toHaveCount(0);
+  await page.getByRole("link", { name: "设备", exact: true }).click();
+  await expect(page.locator(".phone-head h1")).toHaveText("设备");
+  await expect(theme).toHaveCount(0);
+  await page.getByRole("link", { name: "我的", exact: true }).click();
+  await theme.click();
+  await page.getByRole("button", { name: "薄荷手帐", exact: true }).click();
+  await page.getByRole("button", { name: "就用这个" }).click();
+  await expect(theme.locator("span")).toHaveText("薄荷手帐");
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const values = await page.locator(".phone-group button > span").evaluateAll(items =>
+      items.map(item => item.getBoundingClientRect().right));
+    expect(values).toHaveLength(2);
+    expect(Math.abs(values[0] - values[1])).toBeLessThan(1);
+    expect(width - values[0]).toBeLessThan(75);
+    await expectNoHorizontalOverflow(page);
+  }
+});
+
+test("手机从我的页面选择月汐后，重新打开消息页仍显示夜景", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/me");
+  await page.getByRole("button", { name: "切换主题" }).click();
+  await page.getByRole("button", { name: "月汐", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("status")).toHaveText("正在使用 月汐");
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "theme-tide-phone-picker.png");
+  await dialog.getByRole("button", { name: "就用这个" }).click();
+  await page.getByRole("link", { name: "消息", exact: true }).click();
+  await expect(page.locator(".phone-messages")).toBeVisible();
+  await page.reload();
+  await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+  await expect(page.locator(".phone-empty .courier")).toBeVisible();
+  await expect(page.locator(".phone-messages .tide-coast")).toBeVisible();
+  await expect(page.locator(".phone-coast")).toHaveCount(0);
+  await expectNoHorizontalOverflow(page);
+  await capture(page, "theme-tide-phone-empty.png");
 });
 
 test("我的各二级页面使用居中标题和图标返回键", async ({ page }) => {
@@ -306,8 +351,8 @@ test("iPad 窄分屏保留桌面导航，Android 平板和展开的折叠屏按�
       }
       if (device === "ipad") {
         await page.getByRole("button", { name: "主导航" }).click();
-        await page.getByRole("button", { name: "系统配置" }).click();
-        await expect(page.getByRole("heading", { name: "系统配置" })).toBeVisible();
+        await page.getByRole("button", { name: "系统设置" }).click();
+        await expect(page.getByRole("heading", { name: "系统设置" })).toBeVisible();
       }
     } finally { await context.close(); }
   }

@@ -26,22 +26,21 @@ it("keeps the native caption and background on the last rapidly selected theme",
   native.setTheme.mockImplementation(async () => { calls.push("theme"); });
   native.setBackgroundColor.mockImplementation(async () => { calls.push("background"); });
   native.invoke.mockImplementation(async () => { calls.push("caption"); });
-  const updates = THEME_CONFIG.options.map(syncDesktopTheme);
+  const switches = [...THEME_CONFIG.options, ...THEME_CONFIG.options];
+  const updates = switches.map(syncDesktopTheme);
   await vi.waitFor(() => expect(release).toBeTypeOf("function"));
   expect(calls).toEqual(["first-theme"]);
   release();
   await Promise.all(updates);
-  expect(calls).toEqual([
-    "first-theme", "background", "caption",
-    "theme", "background", "caption",
-    "theme", "background", "caption",
-    "theme", "background", "caption",
-  ]);
-  expect(native.invoke.mock.calls).toEqual(THEME_CONFIG.options.map((theme) => [
+  expect(calls).toEqual(switches.flatMap((_, index) => [
+    index === 0 ? "first-theme" : "theme", "background", "caption",
+  ]));
+  expect(native.setTheme.mock.calls).toEqual(switches.map(theme => [theme.scheme]));
+  expect(native.invoke.mock.calls).toEqual(switches.map((theme) => [
     "set_title_bar_color", { color: theme.colors["--header-start"] },
   ]));
   expect(native.setTheme).toHaveBeenLastCalledWith("dark");
-  expect(native.setBackgroundColor).toHaveBeenLastCalledWith("#292542");
+  expect(native.setBackgroundColor).toHaveBeenLastCalledWith("#0d1425");
 });
 
 it("continues syncing themes after a native caption update fails", async () => {
@@ -52,7 +51,7 @@ it("continues syncing themes after a native caption update fails", async () => {
   await syncDesktopTheme(THEME_CONFIG.options[0]);
   await syncDesktopTheme(THEME_CONFIG.options[1]);
   expect(log).toHaveBeenCalledWith("Could not update the window theme", error);
-  expect(native.invoke).toHaveBeenLastCalledWith("set_title_bar_color", { color: "#246957" });
+  expect(native.invoke).toHaveBeenLastCalledWith("set_title_bar_color", { color: "#f7f5ef" });
 });
 
 it("leaves browser themes independent of native window APIs", async () => {

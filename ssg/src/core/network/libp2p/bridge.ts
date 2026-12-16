@@ -1,5 +1,5 @@
 import { runtimeLog } from "../../../runtime-logs";
-import { pEvent } from "p-event";
+import { CONNECTION_CONFIG } from "../../../config";
 import { transferMetrics as metrics } from "../../transferMetrics";
 import { publicKeyToProtobuf } from "@libp2p/crypto/keys";
 import { multiaddr, type Multiaddr } from "@multiformats/multiaddr";
@@ -21,6 +21,7 @@ import { discoverySummary, discoveryView } from "../../profile-wire";
 import { rtcSliceSize, rtcHighWater, rtcLowWater, waitForRtcBuffer } from "./rtc-limits";
 import { BulkDataChannel, BULK_LABEL, bulkAttribute } from "./rtc-bulk";
 import { RtcWriter } from "./rtc-writer";
+import { waitForIceCandidates } from "./rtc-ice";
 import { cachedRtcStats, rtcCounters } from "./rtc-stats";
 
 function localDescription(pc: RTCPeerConnection, bulk: boolean) {
@@ -627,20 +628,18 @@ export class CentralBridge implements TransportBridge {
       this.rtcLog(rtc, "connection-state");
       if (["failed", "closed"].includes(pc.connectionState)) close();
     };
-    // Full SDP avoids candidate races across independent central sources.
+    // Create the ordered channel before gathering candidates for the offer.
     if (!inbound)
       attach(pc.createDataChannel("hummingbird-v2", { ordered: true }));
     return rtc;
   }
   private async gathered(rtc: Rtc) {
-    const signal = AbortSignal.any([rtc.lifetime.signal, AbortSignal.timeout(12000)]);
     try {
-      signal.throwIfAborted();
-      while (rtc.pc.iceGatheringState !== "complete")
-        await pEvent(rtc.pc, "icegatheringstatechange", { signal });
-      this.rtcLog(rtc, "ice-gathered");
+      const outcome = await waitForIceCandidates(rtc.pc, this.iceServers, rtc.lifetime.signal);
+      rtc.lifetime.signal.throwIfAborted();
+      this.rtcLog(rtc, "ice-gathered", { outcome });
     } catch (error) {
-      this.rtcLog(rtc, "ice-gathering", { timeoutMs: 12000, error, action: "release-attempt" });
+      this.rtcLog(rtc, "ice-gathering", { timeoutMs: CONNECTION_CONFIG.iceGatherTimeoutMs, error, action: "release-attempt" });
       throw error;
     }
   }
@@ -711,7 +710,7 @@ export class CentralBridge implements TransportBridge {
       rtc.received = "offer";
       rtc.bulk.negotiate(data.description.sdp ?? "", this.supportsBulk);
       const current = rtc;
-      const timeout = setTimeout(() => current.close(new Error("RTC handshake timeout")), 25000);
+      const timeout = setTimeout(() => current.close(new Error("RTC handshake timeout")), CONNECTION_CONFIG.readyTimeoutMs);
       const clear = () => clearTimeout(timeout);
       rtc.lifetime.signal.addEventListener("abort", clear, {once: true});
       rtc.pc.addEventListener("connectionstatechange", () => {

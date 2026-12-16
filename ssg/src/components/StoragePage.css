@@ -285,6 +285,26 @@
 .large-files-list > li.is-selected {
   background: var(--surface-soft);
 }
+.large-file-preview,
+.large-file-select {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: inherit;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0;
+  border-radius: 9px;
+  text-align: start;
+  cursor: pointer;
+}
+.large-file-preview:focus-visible {
+  outline-offset: 0;
+}
+.large-file-preview:is(:hover, :focus-visible, [aria-expanded="true"]) .large-file-icon {
+  background: var(--primary);
+  color: var(--on-primary);
+}
 .large-file-icon {
   display: flex;
   align-items: center;

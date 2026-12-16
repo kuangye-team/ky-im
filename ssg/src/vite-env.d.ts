@@ -1,11 +1,16 @@
 /// <reference types="vite/client" />
 /// <reference types="vite-plugin-pwa/client" />
 
-declare module "virtual:app-icons" {
-  export const themeIcons: Record<import("./theme-config").ThemeId, {
-    favicon: string;
-    bird: string;
+declare module "virtual:theme-packs" {
+  export const themePacks: Record<import("./theme-config").ThemeId, {
+    url: string;
+    size: number;
+    files: Record<string, [number, number]>;
   }>;
+}
+
+declare module "virtual:app-icons" {
+  export const brandIcon: string;
   export const pngIcons: {
     app192: string;
     app512: string;

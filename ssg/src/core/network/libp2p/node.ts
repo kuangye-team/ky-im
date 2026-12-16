@@ -1,4 +1,5 @@
 import { pEvent } from "p-event";
+import { CONNECTION_CONFIG } from "../../../config";
 import { CAP, canDialWebTransport } from "../../capabilities";
 import { browserWebTransport, webTransportBudgetMs } from "./webtransport";
 import { measuredNoiseCrypto } from "./metrics";
@@ -175,8 +176,9 @@ export class PeerNode implements TransportAdapter {
       streamMuxers: [yamux({ maxInboundStreams: 32, maxOutboundStreams: 32 })],
       connectionManager: {
         maxConnections: 64,
-        maxParallelDials: 4,
-        dialTimeout: 25000,
+        maxParallelDials: CONNECTION_CONFIG.maxPendingDials,
+        dialTimeout: CONNECTION_CONFIG.readyTimeoutMs,
+        addressDialTimeout: CONNECTION_CONFIG.addressDialTimeoutMs,
       },
       connectionMonitor: { enabled: false },
       connectionGater: {
@@ -333,7 +335,7 @@ export class PeerNode implements TransportAdapter {
     channel.lifetime.signal.throwIfAborted();
     if (channel.readyState === "open" || this.routes.get(channel)?.size) return;
     const peer = channel.peer;
-    const signal = AbortSignal.any([channel.lifetime.signal, AbortSignal.timeout(25000)]);
+    const signal = AbortSignal.any([channel.lifetime.signal, AbortSignal.timeout(CONNECTION_CONFIG.readyTimeoutMs)]);
     let connection: Connection | undefined;
     if (this.bridge.expectsWebTransport(peer)) {
       if (!this.bridge.webTransportAddresses(peer).length) {
