@@ -82,9 +82,20 @@ export function ThemeCourier({ theme }: { theme: ThemeId }) {
   return <ThemeImage className={name} theme={theme} name={name} />;
 }
 
-export function TideScene() {
+export function SkyClouds() {
+  return <>
+    <ThemeImage className="cloud west" theme="sky" name="west" />
+    <ThemeImage className="cloud east" theme="sky" name="east" />
+  </>;
+}
+
+export function TideScene({ decorated = false }: { decorated?: boolean }) {
   return <span className="tide-scene" aria-hidden="true">
     <ThemeImage className="tide-stars" theme="tide" name="stars" />
+    {decorated && <>
+      <ThemeImage className="tide-stamp" theme="tide" name="stamp" />
+      <ThemeImage className="tide-planet" theme="tide" name="ringed-planet" />
+    </>}
     <ThemeImage className="tide-coast" theme="tide" name="coast" />
   </span>;
 }

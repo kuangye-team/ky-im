@@ -33,7 +33,7 @@ export const SIGNALING_CONFIG = {
 export const CLIENT_CONFIG = {
   webUrl: import.meta.env?.VITE_WEB_URL?.trim() || "https://im.kuangye.team/",
   downloadUrl: import.meta.env?.VITE_CLIENT_DOWNLOAD_URL?.trim() || "https://github.com/kuangye-team/ky-im/releases/latest",
-  // Keep the scheme in sync with app/tauri.conf.json.
+  // Keep the scheme in sync with src-tauri/tauri.conf.json.
   launchUrl: "ky-im://open",
 } as const;
 

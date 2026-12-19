@@ -3,13 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover__ANDROID_ZOOM_LIMIT__" />
-    <meta name="theme-color" content="#f1f5f8" />
+    <meta name="theme-color" content="#f2f5ff" />
     <meta
       name="description"
       content="蜂鸟，轻快连接，自在分享。无需注册，与身边的人聊天、分享照片和文件。"
     />
     <title>蜂鸟 · 轻快连接，自在分享</title>
     <link rel="icon" href="__FAVICON__" type="image/svg+xml" sizes="any" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="application-name" content="蜂鸟 · Hummingbird" />
     <meta name="apple-mobile-web-app-title" content="蜂鸟 · Hummingbird" />
@@ -232,7 +233,41 @@
         document.getElementById("boot-message").textContent = copy.message;
         const reload = document.getElementById("boot-reload");
         reload.querySelector("span").textContent = copy.reload;
-        reload.addEventListener("click", () => location.reload());
+        // A previous release may still control this tab. The worker lets this
+        // one navigation reach the server, even when it has cached an old page.
+        const url = new URL(location.href);
+        const retried = config.retryFromNetwork && url.searchParams.has("__hb_retry");
+        if (retried) {
+          url.searchParams.delete("__hb_retry");
+          history.replaceState(history.state, "", url);
+        }
+        // Older workers could cache the HTML fallback under a bundle URL.
+        // Drop only those invalid responses so Workbox can fetch and verify the files.
+        const discardInvalidAssets = async () => {
+          if (!navigator.serviceWorker?.controller) return;
+          const files = document.querySelectorAll('script[type="module"][src], link[data-app-style]');
+          for (const name of await caches.keys()) {
+            if (!name.startsWith("hummingbird-precache-")) continue;
+            const cache = await caches.open(name);
+            for (const file of files) {
+              const asset = file.src || file.href;
+              const cached = await cache.match(asset);
+              if (cached?.headers.get("content-type")?.toLowerCase().startsWith("text/html"))
+                await cache.delete(asset);
+            }
+          }
+        };
+        const retry = async () => {
+          if (!config.retryFromNetwork || !navigator.onLine) return location.reload();
+          try {
+            await discardInvalidAssets();
+          } catch {
+            // Reload even if this browser restricts access to Cache Storage.
+          }
+          url.searchParams.set("__hb_retry", Date.now().toString());
+          location.replace(url);
+        };
+        reload.addEventListener("click", retry);
         let ready = false;
         let failed = false;
         const styles = Array.from(
@@ -250,8 +285,9 @@
         };
         const fail = () => {
           const loading = document.getElementById("boot-loading");
-          if (!loading) return;
+          if (!loading || failed) return;
           failed = true;
+          if (config.retryFromNetwork && navigator.onLine && !retried) return retry();
           loading.querySelector(".boot-orbit").hidden = true;
           document.getElementById("boot-message").textContent = copy.failed;
           reload.hidden = false;

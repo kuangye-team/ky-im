@@ -8,6 +8,7 @@ import { imageTypes } from "../core/transfers/io";
 import type { Message, StorageAdapter } from "../core/types";
 import type { PhoneAction } from "./PhoneActions";
 import MediaPlayer from "./MediaPlayer";
+import { Modal } from "./Modal";
 
 export type ImagePreview = { kind: "image"; id: string; name: string; mime: string; blob?: Blob };
 export type TextPreview = { kind: "text"; id: string; name: string; mime: string };
@@ -19,7 +20,12 @@ export const AttachmentActionsContext = createContext<{
 }>({ preview: null, setPreview: () => {}, requestOpen: () => {} });
 
 type MenuAction = PhoneAction & { opensDialog?: boolean };
-type FileActionProps = { message: Message; storage: StorageAdapter; onNotice: (message: string) => void };
+type FileActionProps = {
+  message: Message;
+  storage: StorageAdapter;
+  onNotice: (message: string) => void;
+  mediaInDialog?: boolean;
+};
 type FileActions = { preview?: MenuAction; openActions: MenuAction[]; player?: ReactNode };
 
 function isTextType(type: string | null | undefined) {
@@ -32,7 +38,7 @@ function isTextType(type: string | null | undefined) {
 const textFileName = /\.(?:cjs|mjs|jsx|tsx?|mts|cts|vue|svelte|py|rb|php|rs|go|java|kt|swift|c|cc|cpp|h|hpp|cs|sh|bash|zsh|ps1|bat|cmd|log|ini|conf|cfg|toml|ya?ml|jsonc|jsonl|lock|env|gitignore|editorconfig)$/i;
 const plainFileName = /^(?:readme|license|licence|changelog|makefile|dockerfile|\.env(?:\.[\w-]+)?)$/i;
 
-export function useFileActions({ message, storage, onNotice }: FileActionProps, image?: Blob): FileActions {
+export function useFileActions({ message, storage, onNotice, mediaInDialog = false }: FileActionProps, image?: Blob): FileActions {
   const { preview, setPreview, requestOpen } = useContext(AttachmentActionsContext);
   const { t } = useTranslation();
   const playerId = useId();
@@ -67,24 +73,29 @@ export function useFileActions({ message, storage, onNotice }: FileActionProps, 
   }
   const type = [declared, inferred].find(isMedia);
   if (!type) return { openActions };
-  if (preview?.kind === "media" && preview.playerId === playerId) {
-    return {
-      openActions,
-      preview: { label: t("收起播放器"), Icon: ChevronUp, run: () => setPreview(null) },
-      player: <MediaPlayer kind={type.startsWith("audio/") ? "audio" : "video"}
-        id={message.id} name={name} mime={type} storage={storage} />,
-    };
-  }
-  return { openActions, preview: {
-    label: t("播放"), Icon: Play,
+  const play = {
+    label: t("播放"), Icon: Play, opensDialog: mediaInDialog,
     // Mount and start the chosen player within the original click, including on WebKit.
     run: () => flushSync(() => setPreview({ kind: "media", playerId })),
-  } };
+  };
+  if (preview?.kind !== "media" || preview.playerId !== playerId) return { openActions, preview: play };
+
+  const close = () => setPreview(null);
+  const kind = type.startsWith("audio/") ? "audio" : "video";
+  const player = <MediaPlayer kind={kind} id={message.id} name={name} mime={type} storage={storage} />;
+  if (mediaInDialog) {
+    return {
+      openActions, preview: play,
+      player: <Modal open wide={kind === "video"} onClose={close} title={name || t("文件预览")}
+        className="attachment-preview-dialog media-preview-dialog">{player}</Modal>,
+    };
+  }
+  return { openActions, preview: { label: t("收起播放器"), Icon: ChevronUp, run: close }, player };
 }
 
 export function FileMenuActions({ children, ...props }: FileActionProps & {
-  children: (actions: MenuAction[], preview: MenuAction | undefined, playing: boolean) => ReactNode;
+  children: (actions: MenuAction[], preview: MenuAction | undefined) => ReactNode;
 }) {
   const { preview, openActions, player } = useFileActions(props);
-  return <>{children(preview ? [preview, ...openActions] : openActions, preview, !!player)}{player}</>;
+  return <>{children(preview ? [preview, ...openActions] : openActions, preview)}{player}</>;
 }

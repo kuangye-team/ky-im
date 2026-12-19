@@ -1,15 +1,19 @@
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import { LANGUAGE_CONFIG, LOADING_CONFIG, rtcMessageSizeFromEnv } from "./src/config";
 import { THEME_CONFIG } from "./src/theme-config";
+import { pageNames } from "./src/pages";
 import { minify } from "html-minifier-terser";
 import { VitePWA } from "vite-plugin-pwa";
 import { appIcons, brandSvg } from "./build/app-icons";
 import { themePacks } from "./build/theme-packs";
 import { cloudflareEnv } from "./build/cloudflare-env";
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   // Cloudflare 构建从 Wrangler vars 读取，其余构建使用 ssg/.env*。
   const desktop = mode === "desktop";
   const android = mode === "android";
@@ -43,6 +47,19 @@ export default defineConfig(({ mode }) => {
       react({ exclude: [/\/node_modules\//, /\/temp\/cache\//] }),
       appIcons(),
       themePacks(),
+      cloudflare && {
+        name: "cloudflare-page-routes",
+        generateBundle() {
+          // Only rewrite known page links. A missing asset must never resolve to HTML.
+          this.emitFile({
+            type: "asset",
+            fileName: "_redirects",
+            source: Object.keys(pageNames)
+              .flatMap((page) => [`/${page} / 200`, `/${page}/ / 200`])
+              .join("\n"),
+          });
+        },
+      },
       VitePWA({
         disable: native,
         // The app prompts before activating an update or reloading an open window.
@@ -50,6 +67,20 @@ export default defineConfig(({ mode }) => {
         injectRegister: "auto",
         // The entry bundle supplies the manifest and its Data URL icons.
         manifest: false,
+        integration: {
+          configureOptions({ root, build }, options) {
+            // Workbox verifies the bundles on install and can safely refill a missing cache entry.
+            if (!options.workbox) return;
+            options.workbox.manifestTransforms = [async (manifest) => {
+              for (const entry of manifest) {
+                if (!/\.(js|css)$/.test(entry.url)) continue;
+                const bytes = await readFile(resolve(root, build.outDir, entry.url));
+                entry.integrity = "sha256-" + createHash("sha256").update(bytes).digest("base64");
+              }
+              return { manifest };
+            }];
+          },
+        },
         workbox: {
           cacheId: "hummingbird",
           // The offline app shell includes a single JS bundle. Workbox measures its uncompressed size.
@@ -57,7 +88,11 @@ export default defineConfig(({ mode }) => {
           // Control first-time visits too, while updated workers still wait for consent.
           clientsClaim: true,
           globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,zip}"],
-          navigateFallbackDenylist: [/^\/api(?:\/|$)/],
+          navigateFallbackDenylist: [
+            /^\/(?:api|assets)(?:[/?]|$)/,
+            /^\/[^?]*\.[^/?]+(?:\?|$)/,
+            /[?&]__hb_retry=/,
+          ],
           // Only the application shell is cached; signaling stays on the network.
           runtimeCaching: [],
         },
@@ -84,6 +119,7 @@ export default defineConfig(({ mode }) => {
                 JSON.stringify({
                   language: LANGUAGE_CONFIG,
                   copy: LOADING_CONFIG.copy,
+                  retryFromNetwork: command === "build" && !native,
                 }).replace(/</g, "\\u003c"),
               ),
         },

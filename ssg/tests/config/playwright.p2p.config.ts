@@ -10,7 +10,7 @@ export default defineConfig({
   webServer: [
     ...(relay.webServer as []),
     ...(process.env.P2P_NATIVE_TURN ? [{
-      command: "cargo run --manifest-path ../app/Cargo.toml --example turn-harness --locked",
+      command: "cargo run --manifest-path ../src-tauri/Cargo.toml --example turn-harness --locked",
       cwd: ssgRoot, url: "http://127.0.0.1:4321", timeout: 180000,
     }] : []),
     {

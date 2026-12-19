@@ -405,16 +405,15 @@ export function StoragePage({
                 return (
                   <li key={file.id} className={className}>
                     {!phone && <label className="large-file-check">{checkbox}</label>}
-                    <FileMenuActions message={file} storage={engine.storage} onNotice={onNotice}>
-                      {(actions, preview, playing) => <>
+                    <FileMenuActions mediaInDialog message={file} storage={engine.storage} onNotice={onNotice}>
+                      {(actions, preview) => <>
                         {preview ? (
                           <button
                             type="button"
                             className="large-file-preview"
                             aria-label={`${preview.label} ${name}`}
                             title={preview.label}
-                            aria-haspopup={preview.opensDialog ? "dialog" : undefined}
-                            aria-expanded={preview.opensDialog ? undefined : playing}
+                            aria-haspopup="dialog"
                             disabled={moving || resetting || deleting}
                             onClick={preview.run}
                           >

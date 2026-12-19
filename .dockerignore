@@ -27,8 +27,7 @@
 **/Thumbs.db
 
 # Deployment files and documentation are not image inputs
-/docker
-/release
+/deploy
 /artifacts
 /compose.yml
 /README*.md

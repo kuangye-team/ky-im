@@ -2,7 +2,7 @@ use crate::{AppState, Config, engine::process_message, hub, protocol};
 use axum::{
     Json, Router,
     extract::{
-        ConnectInfo, RawQuery, State, WebSocketUpgrade,
+        ConnectInfo, RawQuery, Request, State, WebSocketUpgrade,
         ws::{Message, WebSocket},
     },
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
@@ -28,8 +28,36 @@ use tower_http::{
 };
 
 pub fn router(state: Arc<AppState>) -> Result<Router, String> {
-    let static_files = ServeDir::new(&state.config.static_dir)
-        .fallback(ServeFile::new(state.config.static_dir.join("index.html")));
+    let path = &state.config.static_dir;
+    let app = if path.extension().is_some_and(|ext| ext == "pak") {
+        let resources = Arc::new(
+            crate::resources::Resources::open(path)
+                .map_err(|error| format!("{}: {error}", path.display()))?,
+        );
+        Router::new().fallback(get(move |uri, headers| async move {
+            resources.serve(uri, headers)
+        }))
+    } else {
+        let mut index = ServeFile::new(path.join("index.html"));
+        let fallback = get(move |request: Request| async move {
+            let path = percent_encoding::percent_decode_str(request.uri().path())
+                .decode_utf8()
+                .map_err(|_| StatusCode::BAD_REQUEST)?;
+            if !crate::resources::is_page(path.trim_start_matches('/')) {
+                return Err(StatusCode::NOT_FOUND);
+            }
+            index
+                .try_call(request)
+                .await
+                .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)
+        });
+        Router::new().fallback_service(ServeDir::new(path).fallback(fallback))
+    };
+    // Revalidate the shell and worker on the network. The PWA controls offline access.
+    let app = app.layer(SetResponseHeaderLayer::if_not_present(
+        header::CACHE_CONTROL,
+        HeaderValue::from_static("no-cache"),
+    ));
     let origins = state
         .config
         .cors_origins
@@ -40,7 +68,7 @@ pub fn router(state: Arc<AppState>) -> Result<Router, String> {
                 .map_err(|_| "Invalid CORS_ORIGINS value".to_owned())
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let app = Router::new()
+    let app = app
         .route("/api/latest", get(crate::native_release::latest))
         .route("/api/health", get(health))
         .route("/api/capabilities", get(health))
@@ -48,7 +76,6 @@ pub fn router(state: Arc<AppState>) -> Result<Router, String> {
         .route("/api/ws", any(websocket))
         .route("/api/{*path}", any(api_not_found))
         .route("/api", any(api_not_found))
-        .fallback_service(static_files)
         .layer(SetResponseHeaderLayer::if_not_present(
             header::X_CONTENT_TYPE_OPTIONS,
             HeaderValue::from_static("nosniff"),

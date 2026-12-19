@@ -17,7 +17,7 @@ import "../../src/themes.css";
 
 for (const [name, value] of Object.entries(THEME_CONFIG.options[0].colors))
   document.documentElement.style.setProperty(name, value);
-document.documentElement.dataset.theme = "sky";
+document.documentElement.dataset.theme = THEME_CONFIG.defaultTheme;
 
 let directory = "/Users/test/Hummingbird/data";
 let selected = "/Volumes/External/Hummingbird";

@@ -43,11 +43,6 @@ html[data-layout="phone"] body { min-width: 0; }
 .phone-messages .peer-copy > small { font-size: 14px; }
 .phone-messages .peer-row .avatar { width: 46px; height: 46px; }
 .phone-messages .phone-empty > img { width: min(52vw,180px); margin-bottom: 13px; }
-.phone-messages .phone-coast {
-  width: calc(100% + 36px); margin: auto -18px -20px; height: max(0px,min(25vw,100dvh - 710px));
-  object-fit: cover; object-position: center bottom; min-height: 0;
-  filter: saturate(.73); opacity: .62; mask-image: linear-gradient(transparent,black);
-}
 .phone-peer-copy { display: grid; flex: 1; min-width: 0; gap: 4px; }
 .phone-profile strong, .phone-profile small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .phone-peer-copy strong { font-size: 16px; }

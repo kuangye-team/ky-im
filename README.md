@@ -37,17 +37,17 @@ The clients share the React interface and the engine for contacts, messages, and
 
 | Goal | Start here |
 | --- | --- |
-| Install or update on Android | Download `ky-im-<version>-android-universal.apk` from a release that includes Android. In Me → About Hummingbird, check for updates and download them in the app or in your browser. |
+| Install or update on Android | Download `ky-im-<version>-android-universal.apk` from a release. For updates, go to Me → About Hummingbird, download the update, tap View downloads and select the APK. Browser downloads are also available. |
 | Install the desktop app | Download the universal macOS installer or Windows x64 installer from [GitHub Releases](https://github.com/kuangye-team/ky-im/releases). |
 | Host the website and API | Extract `ky-im-<version>-bin.tar.gz` from the same release. Run `start_linux.sh`, `start_mac.sh`, or `start_win.bat` in the extracted `release/` directory. |
-| Run with Docker | Use the [prebuilt image](docker/compose.yml) as shown below. To build a custom image, complete source setup and run `npm run compose` from the repository root. |
+| Run with Docker | Use the [prebuilt image](deploy/docker/compose.yml) as shown below. To build a custom image, complete source setup and run `npm run compose` from the repository root. |
 | Build the native service | After source setup, run `npm run build`, then `npm run preview:api` to serve the website and API together. |
 | Deploy on Cloudflare | Host the website with Workers Static Assets and signaling with Durable Objects. [Worker setup](docs/option.md#cloudflare-workers) |
 
 To start the prebuilt image from the repository root, run the following commands and open <http://localhost:8080>.
 
 ```sh
-cd docker
+cd deploy/docker
 cp -n .env.example .env
 docker compose pull
 docker compose up -d

@@ -48,7 +48,13 @@
   width: 100%;
   max-width: 100%;
 }
-.shared-file:has(> .inline-media),
-.large-files-list > li:has(> .inline-media) {
+.shared-file:has(> .inline-media) {
   flex-wrap: wrap;
+}
+.media-preview-dialog .modal-heading {
+  margin-bottom: 16px;
+}
+.media-preview-dialog .video-skin:not(:fullscreen) {
+  width: 100%;
+  max-height: max(10rem, calc(90dvh - 7rem));
 }

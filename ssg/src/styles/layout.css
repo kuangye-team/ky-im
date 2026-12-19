@@ -113,7 +113,8 @@ button:hover:not(:disabled) {
 .brand-row, .list-heading, .top-actions { display: flex; align-items: center; height: var(--heading); flex: none; }
 .brand-row { padding-left: 7px; justify-content: space-between; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 700; letter-spacing: 1px; }
-.hummingbird-logo { display: block; width: 34px; height: 34px; }
+.brand-mark .hummingbird-logo { display: block; width: 34px; height: 34px; color: var(--primary); }
+.brand-mark .bird { fill: var(--on-primary); }
 .sidebar-identity { padding: 12px 0 18px; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
 .my-profile {
   width: 100%; padding: 6px 7px; text-align: left;

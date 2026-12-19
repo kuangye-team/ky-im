@@ -26,3 +26,22 @@
   .about-version-actions { width: 100%; }
   .about-version-actions button { flex: 1; }
 }
+
+.android-update-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--text-secondary);
+  font-size: 14px;
+}
+.android-update-badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ed414d;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.phone-tabs .android-update-badge { position: absolute; top: 1px; left: 36px; }
+.sidebar-bottom .android-update-badge { position: absolute; top: 7px; right: 10px; }

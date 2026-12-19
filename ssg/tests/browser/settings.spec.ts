@@ -211,7 +211,7 @@ test("一个服务器连不上时仍能通过另一个服务器发现和聊天",
     await sendText(page, "在线服务器可以继续连接");
     await openPeer(other, "多通道设备");
     await expect(
-      other.getByText("在线服务器可以继续连接", { exact: true }),
+      other.getByRole("log").getByText("在线服务器可以继续连接", { exact: true }),
     ).toBeVisible();
   } finally {
     await context.close();
@@ -380,7 +380,7 @@ test("鉴权服务器拒绝错误密钥，正确密钥可测试、重连和聊�
     await sendText(page, "鉴权连接正常");
     await openPeer(other, "鉴权设备一");
     await expect(
-      other.getByText("鉴权连接正常", { exact: true }),
+      other.getByRole("log").getByText("鉴权连接正常", { exact: true }),
     ).toBeVisible();
   } finally {
     await context.close();

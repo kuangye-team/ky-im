@@ -1445,6 +1445,41 @@ async fn http_get(server: &Server, method: &str, path: &str, headers: &str) -> S
 }
 
 #[tokio::test]
+async fn static_directory_falls_back_only_for_pages() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../temp/artifacts")
+        .join(format!("static-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(root.join("assets")).unwrap();
+    std::fs::write(root.join("index.html"), "<html>home</html>").unwrap();
+    std::fs::write(root.join("assets/current.js"), "export default 1").unwrap();
+    let server = Server::start(Config {
+        static_dir: root.clone(),
+        ..Config::default()
+    })
+    .await;
+    for path in ["/", "/history?chat=123", "/index.html"] {
+        let response = http_get(&server, "GET", path, "").await;
+        assert!(response.starts_with("HTTP/1.1 200"), "{path}");
+        assert!(response.contains("cache-control: no-cache"));
+        assert!(response.ends_with("<html>home</html>"));
+    }
+    let script = http_get(&server, "GET", "/assets/current.js", "").await;
+    assert!(script.contains("javascript") && script.ends_with("export default 1"));
+    for path in [
+        "/assets/old.js",
+        "/assets/old.css?v=1",
+        "/assets/unknown",
+        "/old%2Ejs",
+        "/sw.js",
+    ] {
+        let response = http_get(&server, "GET", path, "").await;
+        assert!(response.starts_with("HTTP/1.1 404"), "{path}");
+        assert!(!response.contains("text/html"));
+    }
+    std::fs::remove_dir_all(root).unwrap();
+}
+
+#[tokio::test]
 async fn authorization_protects_http_and_websocket_with_first_packet_credentials() {
     let server = Server::start(Config {
         authorization: "Bearer test-secret".into(),

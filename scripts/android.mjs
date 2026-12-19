@@ -24,7 +24,7 @@ const [, major, minor, patch] = versionParts.map(Number);
 const versionCode = major * 1_000_000 + minor * 1000 + patch;
 if (versionCode < 1 || versionCode > 2100000000) throw new Error("Android versionCode out of range");
 Object.assign(env, {
-  TAURI_APP_PATH: resolve(root, "app"), TAURI_FRONTEND_PATH: root, RELEASE_VERSION: version,
+  TAURI_APP_PATH: resolve(root, "src-tauri"), TAURI_FRONTEND_PATH: root, RELEASE_VERSION: version,
   CARGO_TARGET_DIR: resolve(root, env.CARGO_TARGET_DIR || "temp/cache/cargo"),
   GRADLE_USER_HOME: env.GRADLE_USER_HOME || resolve(root, "temp/cache/gradle"),
 });
@@ -47,7 +47,7 @@ try {
       process.off("SIGTERM", terminate);
     }
   });
-  if (command === "build" && process.exitCode === 0) console.log(`APK 输出目录：${resolve(root, "app/android-dist")}`);
+  if (command === "build" && process.exitCode === 0) console.log(`APK 输出目录：${resolve(root, "src-tauri/android-dist")}`);
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

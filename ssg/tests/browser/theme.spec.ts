@@ -1,15 +1,28 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { capture, expectNoHorizontalOverflow, openPeer, sendText, setProfile } from "./helpers";
+
+async function expectTwoThemesPerRow(page: Page) {
+  const cards = page.locator(".theme-grid .theme-card");
+  await expect(cards).toHaveCount(4);
+  const [first, second, third, fourth] = await cards.evaluateAll(items =>
+    items.map(item => item.getBoundingClientRect().top));
+  expect(first).toBe(second);
+  expect(third).toBeGreaterThan(first);
+  expect(third).toBe(fourth);
+}
 
 test("主题即时应用、覆盖弹窗与页面，并在刷新后保留", async ({ page }) => {
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "切换主题", exact: true });
-  const logo = page.locator(".brand-mark img");
-  const favicon = await page.locator('link[rel="icon"]').getAttribute("href");
+  const logo = page.locator(".brand-mark svg");
+  await expect(trigger).toHaveText("晴空信使");
+  await expect(page.locator(".welcome .courier")).toBeVisible();
+  await expect(page.locator(".sidebar-courier")).toBeHidden();
   const palettes = [
-    { name: "晴海", id: "sky", surface: "rgb(255, 255, 255)", chosen: "rgb(223, 234, 243)" },
-    { name: "月汐", id: "tide", surface: "rgb(19, 30, 51)", chosen: "rgb(33, 57, 96)" },
-    { name: "薄荷手帐", id: "mint", surface: "rgb(255, 254, 250)", chosen: "rgb(217, 239, 227)" },
+    { name: "晴空信使", id: "paper", primary: "rgb(75, 97, 238)", surface: "rgb(255, 255, 255)", chosen: "rgb(75, 97, 238)" },
+    { name: "海上灯塔", id: "sky", primary: "rgb(75, 114, 150)", surface: "rgb(255, 255, 255)", chosen: "rgb(223, 234, 243)" },
+    { name: "星落海湾", id: "tide", primary: "rgb(164, 217, 255)", surface: "rgb(19, 30, 51)", chosen: "rgb(33, 57, 96)" },
+    { name: "青柠花园", id: "mint", primary: "rgb(50, 120, 94)", surface: "rgb(255, 254, 250)", chosen: "rgb(217, 239, 227)" },
   ];
   for (const palette of palettes) {
     await trigger.click();
@@ -37,10 +50,15 @@ test("主题即时应用、覆盖弹窗与页面，并在刷新后保留", async
     await expect(dialog.getByRole("status")).toHaveText(
       `正在使用 ${palette.name}`,
     );
+    if (palette.id === "tide") {
+      await expect(option.locator(".tide-scene img")).toHaveCount(2);
+      await expect(option.locator(".tide-stamp, .tide-planet")).toHaveCount(0);
+    }
     await capture(page, `theme-picker-${palette.id}.png`);
     await dialog.getByRole("button", { name: "就用这个", exact: true }).click();
     await expect(trigger).toHaveText(palette.name);
-    await expect(logo).toHaveAttribute("src", favicon!);
+    await expect(logo.locator("rect")).toHaveCSS("fill", palette.primary);
+    await expect(logo.locator("path").first()).toHaveCSS("fill", palette.id === "tide" ? "rgb(16, 31, 58)" : "rgb(255, 255, 255)");
     await expect(trigger).toBeFocused();
     await expect(page.locator(".main-nav .active")).toHaveCSS(
       "background-color",
@@ -49,13 +67,18 @@ test("主题即时应用、覆盖弹窗与页面，并在刷新后保留", async
     const artwork = page.locator(palette.id === "mint" ? ".welcome .delivery" : ".welcome .courier");
     await expect(artwork).toBeVisible();
     await artwork.evaluate((image: HTMLImageElement) => image.decode());
-    await expect(page.locator(".welcome .tide-scene img")).toHaveCount(palette.id === "tide" ? 2 : 0);
+    await expect(page.locator(".welcome .coastal-scene img")).toHaveCount(palette.id === "sky" ? 3 : 0);
+    await expect(page.locator(".welcome .tide-scene img")).toHaveCount(palette.id === "tide" ? 4 : 0);
+    if (palette.id === "tide") {
+      await expect(page.locator(".welcome .tide-stamp")).toBeVisible();
+      await expect(page.locator(".welcome .tide-planet")).toBeVisible();
+    }
     await capture(page, `theme-${palette.id}-desktop.png`);
   }
   await page.reload();
   await expect(trigger).toBeVisible();
-  await expect(trigger).toHaveText("薄荷手帐");
-  await expect(logo).toHaveAttribute("src", favicon!);
+  await expect(trigger).toHaveText("青柠花园");
+  await expect(logo.locator("rect")).toHaveCSS("fill", "rgb(50, 120, 94)");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "mint");
   await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   await page.getByRole("button", { name: "存储管理", exact: true }).click();
@@ -81,9 +104,9 @@ test("每个主题只请求一个资源包，头像选择和预览共用图片",
   await page.goto("/");
   const profile = page.getByRole("button", { name: "个人资料", exact: true });
   await expect(profile.locator(".avatar-art")).toHaveAttribute("src", /^blob:/);
-  expect(requests).toEqual(["/assets/sky.zip"]);
-  for (const [theme, value] of [["晴海", "🐼"], ["薄荷手帐", "🌈"], ["月汐", "🐳"]]) {
-    if (theme !== "晴海") {
+  expect(requests).toEqual(["/assets/paper.zip"]);
+  for (const [theme, value] of [["晴空信使", "🚀"], ["海上灯塔", "🐼"], ["青柠花园", "🌈"], ["星落海湾", "🐳"]]) {
+    if (theme !== "晴空信使") {
       await page.getByRole("button", { name: "切换主题", exact: true }).click();
       await page.getByRole("button", { name: theme, exact: true }).click();
       await page.getByRole("button", { name: "就用这个", exact: true }).click();
@@ -105,7 +128,7 @@ test("每个主题只请求一个资源包，头像选择和预览共用图片",
     await page.getByRole("button", { name: "保存", exact: true }).click();
     await expect(profile.getByRole("img", { name: value })).toHaveAttribute("src", /^blob:/);
   }
-  expect(requests.sort()).toEqual(["/assets/mint.zip", "/assets/sky.zip", "/assets/tide.zip"]);
+  expect(requests.sort()).toEqual(["/assets/mint.zip", "/assets/paper.zip", "/assets/sky.zip", "/assets/tide.zip"]);
   requests.length = 0;
   await page.reload();
   await expect(profile.locator(".avatar-art")).toHaveAttribute("src", /^blob:/);
@@ -148,7 +171,8 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.getByRole("button", { name: "薄荷手帐", exact: true }).focus();
+  await expectTwoThemesPerRow(page);
+  await page.getByRole("button", { name: "青柠花园", exact: true }).focus();
   await page.keyboard.press("Space");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "mint");
   await page.keyboard.press("Escape");
@@ -158,6 +182,15 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
   await page.locator(".modal-overlay").click({ position: { x: 8, y: 8 } });
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(trigger).toBeFocused();
+
+  await page.setViewportSize({ width: 800, height: 600 });
+  await trigger.click();
+  await expectTwoThemesPerRow(page);
+  const confirm = page.getByRole("dialog").getByRole("button", { name: "就用这个" });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 842, height: 548 });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("Escape");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/me");
@@ -171,7 +204,7 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.locator(".theme-trigger > span")).toBeVisible();
     await expect(page.locator(".theme-trigger > span")).toHaveText(
-      language === "en" ? "Calm Coast" : "薄荷手帐",
+      language === "en" ? "Lighthouse at Sea" : "青柠花园",
     );
     await expectNoHorizontalOverflow(page);
     await page
@@ -182,8 +215,11 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
       .click();
     const dialog = page.getByRole("dialog");
     await expect(dialog).toBeVisible();
-    await expect(dialog.locator(".theme-card")).toHaveCount(3);
-    await expect(dialog.getByRole("button", { name: language === "en" ? "Moonlit Tide" : "月汐" })).toBeVisible();
+    await expectTwoThemesPerRow(page);
+    await expect(dialog.getByRole("button", { name: language === "en" ? "Sky Courier" : "晴空信使" })).toBeVisible();
+    const tide = dialog.getByRole("button", { name: language === "en" ? "Starfall Bay" : "星落海湾" });
+    await expect(tide).toBeVisible();
+    await expect(tide.locator("small")).toHaveText(language === "en" ? "Soft blue starlight" : "冰蓝夜色，星光如水");
     const bounds = await dialog.boundingBox();
     expect(bounds!.x).toBeGreaterThanOrEqual(0);
     expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(375);
@@ -194,7 +230,7 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
     await expectNoHorizontalOverflow(page);
     await dialog
       .getByRole("button", {
-        name: language === "en" ? "Mint Journal" : "晴海",
+        name: language === "en" ? "Lime Garden" : "海上灯塔",
         exact: true,
       })
       .click();
@@ -212,18 +248,19 @@ test("主题弹窗支持键盘、关闭后焦点恢复，以及中英文小屏�
 test("保存的主题在应用加载前生效，未知偏好和受限存储不阻止使用", async ({
   page,
 }) => {
-  await page.goto("/");
-  await expect(
-    page.getByRole("button", { name: "切换主题", exact: true }),
-  ).toBeVisible();
-  await page.evaluate(() => localStorage.setItem("hummingbird.theme", "forest"));
   await page.route("**/src/main.tsx", (route) =>
     route.fulfill({ contentType: "application/javascript", body: "" }),
   );
+  await page.goto("/");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
+  await expect(page.locator("#boot-loading")).toHaveCSS("background-color", "rgb(242, 245, 255)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#f2f5ff");
+  await capture(page, "theme-paper-loading.png");
+  await page.evaluate(() => localStorage.setItem("hummingbird.theme", "forest"));
   await page.reload();
   await expect(page.locator("#boot-loading")).toBeVisible();
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/svg\+xml,/);
-  await expect(page.locator("#boot-loading .boot-symbol rect")).toHaveCSS("fill", "rgb(75, 114, 150)");
+  await expect(page.locator("#boot-loading .boot-symbol rect")).toHaveCSS("fill", "rgb(75, 97, 238)");
   const favicon = await page.locator('link[rel="icon"]').getAttribute("href");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "mint");
   await expect(page.locator("#boot-loading")).toHaveCSS(
@@ -245,7 +282,7 @@ test("保存的主题在应用加载前生效，未知偏好和受限存储不�
   await expect(
     page.getByRole("button", { name: "切换主题", exact: true }),
   ).toBeVisible();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "sky");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", favicon!);
   await page.addInitScript(() => {
     Object.defineProperty(window, "localStorage", {
@@ -255,8 +292,9 @@ test("保存的主题在应用加载前生效，未知偏好和受限存储不�
     });
   });
   await page.reload();
+  await expect(page.locator(".theme-trigger")).toHaveText("晴空信使");
   await page.getByRole("button", { name: "切换主题", exact: true }).click();
-  await page.getByRole("button", { name: "薄荷手帐", exact: true }).click();
+  await page.getByRole("button", { name: "青柠花园", exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "mint");
 });
 
@@ -264,7 +302,7 @@ test("主题替换沿用相近配色，旧值与未知值在启动后写回", as
   await page.goto("/");
   await expect(page.locator(".theme-trigger")).toBeVisible();
   for (const [saved, expected] of [
-    ["forest", "mint"], ["sunset", "sky"], ["night", "sky"], ["unknown", "sky"],
+    ["forest", "mint"], ["sunset", "sky"], ["night", "sky"], ["sky", "sky"], ["unknown", "paper"],
   ]) {
     await page.evaluate(value => localStorage.setItem("hummingbird.theme", value), saved);
     await page.reload();
@@ -285,9 +323,12 @@ test("聊天中换主题保留草稿，薄荷贴纸由另一端确认接收", as
     await openPeer(receiver, "贴纸发送方");
     const draft = page.getByRole("textbox", { name: "消息内容" });
     await draft.fill("还没写完");
+    await expect(page.locator(".sidebar-courier")).toBeVisible();
+    await expect(page.locator(".send-button")).toHaveCSS("background-color", "rgb(75, 97, 238)");
     await page.getByRole("button", { name: "切换主题" }).click();
-    await page.getByRole("button", { name: "薄荷手帐" }).click();
+    await page.getByRole("button", { name: "青柠花园" }).click();
     await page.getByRole("button", { name: "就用这个" }).click();
+    await expect(page.locator(".sidebar-courier")).toHaveCount(0);
     await expect(draft).toHaveValue("还没写完");
     await page.getByRole("button", { name: "选择表情" }).click();
     await expect(page.locator(".stickers > button")).toHaveCount(10);
@@ -309,7 +350,7 @@ test("聊天中换主题保留草稿，薄荷贴纸由另一端确认接收", as
   }
 });
 
-test("月汐在桌面和手机聊天中显示深色气泡、文件和草稿，切回晴海后恢复", async ({ page, browser, baseURL }) => {
+test("星落海湾在桌面和手机聊天中显示深色气泡、文件和草稿，切回海上灯塔后恢复", async ({ page, browser, baseURL }) => {
   const peer = await browser.newPage({ locale: "zh-CN" });
   try {
     await page.goto("/");
@@ -331,7 +372,7 @@ test("月汐在桌面和手机聊天中显示深色气泡、文件和草稿，�
       await page.getByRole("button", { name: "就用这个" }).click();
       await expect(draft).toHaveValue("我带上相机。");
     };
-    await switchTheme("月汐");
+    await switchTheme("星落海湾");
     await peer.getByLabel("选择文件", { exact: true }).setInputFiles({
       name: "海边散步路线.txt", mimeType: "text/plain", buffer: Buffer.from("沿海边小路走到灯塔。"),
     });
@@ -340,6 +381,7 @@ test("月汐在桌面和手机聊天中显示深色气泡、文件和草稿，�
     for (const viewport of [{ width: 1320, height: 840 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       await expect(page.locator(".chat-panel .tide-scene img")).toHaveCount(2);
+      await expect(page.locator(".chat-panel :is(.tide-stamp, .tide-planet)")).toHaveCount(0);
       await expect(received).toHaveCSS("background-color", "rgb(30, 45, 72)");
       await expect(page.locator(".attachment-bubble")).toHaveCSS("background-color", "rgb(30, 45, 72)");
       await expect(page.locator(".mine .text-bubble")).toHaveCSS("color", "rgb(249, 251, 255)");
@@ -347,9 +389,13 @@ test("月汐在桌面和手机聊天中显示深色气泡、文件和草稿，�
       await expectNoHorizontalOverflow(page);
       await capture(page, `theme-tide-chat-${viewport.width}.png`);
     }
-    await switchTheme("晴海");
+    await switchTheme("海上灯塔");
     await expect(page.locator(".tide-scene")).toHaveCount(0);
     await expect(received).toHaveCSS("background-color", "rgb(255, 255, 255)");
+    await switchTheme("晴空信使");
+    await expect(page.locator(".mine .text-bubble")).toHaveCSS("background-color", "rgb(223, 230, 255)");
+    await expect(page.locator(".send-button")).toHaveCSS("background-color", "rgb(75, 97, 238)");
+    await expectNoHorizontalOverflow(page);
   } finally {
     await peer.close();
   }

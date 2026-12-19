@@ -5,7 +5,7 @@
   "build": { "command": "npm run build -- --mode cloudflare" },
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application",
+    "not_found_handling": "none",
   },
   "vars": {
     "VITE_PEER_CHECK_INTERVAL_MS": "10000",

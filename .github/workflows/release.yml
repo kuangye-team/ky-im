@@ -61,10 +61,11 @@ jobs:
           node --test scripts/desktop.test.mjs
           node scripts/prepare-licenses.mjs
           npm --prefix ssg run build
+          node scripts/pack-resources.mjs ssg/dist deploy/release/bin/resources.pak
       - uses: actions/upload-artifact@v7
         with:
-          name: release-dist
-          path: ssg/dist/
+          name: release-resources
+          path: deploy/release/bin/resources.pak
           if-no-files-found: error
           retention-days: 7
 
@@ -129,13 +130,13 @@ jobs:
         shell: bash
         run: |
           cargo +1.91.0 build --manifest-path api/Cargo.toml --release --locked --bin server --target '${{ matrix.target }}'
-          mkdir -p release/bin
-          cp 'temp/cache/cargo/${{ matrix.target }}/release/${{ matrix.source }}' 'release/bin/${{ matrix.filename }}'
+          mkdir -p deploy/release/bin
+          cp 'temp/cache/cargo/${{ matrix.target }}/release/${{ matrix.source }}' 'deploy/release/bin/${{ matrix.filename }}'
       - uses: actions/download-artifact@v8
         if: matrix.target != 'aarch64-apple-darwin'
         with:
-          name: release-dist
-          path: release/dist/
+          name: release-resources
+          path: deploy/release/bin/
       # macOS ARM64 is cross-compiled on Intel and uploaded without running it.
       - name: Verify native launcher and HTTP service
         if: matrix.target != 'aarch64-apple-darwin'
@@ -145,7 +146,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: native-${{ matrix.filename }}
-          path: release/bin/${{ matrix.filename }}
+          path: deploy/release/bin/${{ matrix.filename }}
           if-no-files-found: error
           retention-days: 7
 
@@ -185,18 +186,18 @@ jobs:
       - name: Restore desktop test cache
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app -> ../temp/cache/cargo
+          workspaces: src-tauri -> ../temp/cache/cargo
           shared-key: desktop-check
           save-if: false
       # Keep a separate key so a test-cache hit does not skip saving release output.
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app -> ../temp/cache/cargo
+          workspaces: src-tauri -> ../temp/cache/cargo
           key: ${{ matrix.target }}
           cache-on-failure: true
       - run: npm ci --ignore-scripts
       - run: npm --prefix ssg ci
-      - run: cargo test --manifest-path app/Cargo.toml --locked
+      - run: cargo test --manifest-path src-tauri/Cargo.toml --locked
       - name: Import optional Apple signing certificate
         if: runner.os == 'macOS'
         shell: bash
@@ -251,7 +252,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: signpath-unsigned-windows
-          path: app/dist/*-windows-x64-setup.exe
+          path: src-tauri/dist/*-windows-x64-setup.exe
           if-no-files-found: error
           retention-days: 1
       - name: Sign Windows installer with SignPath
@@ -286,8 +287,8 @@ jobs:
         with:
           name: desktop-${{ matrix.target }}
           path: |
-            app/dist/*
-            !app/dist/latest.json
+            src-tauri/dist/*
+            !src-tauri/dist/latest.json
           if-no-files-found: error
           retention-days: 7
 
@@ -318,7 +319,7 @@ jobs:
           echo "NDK_HOME=$ANDROID_HOME/ndk/30.0.16248370" >> "$GITHUB_ENV"
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: app -> ../temp/cache/cargo
+          workspaces: src-tauri -> ../temp/cache/cargo
           key: android-arm
       - run: npm ci --ignore-scripts && npm --prefix ssg ci
       - name: Build and verify signed universal APK
@@ -336,14 +337,14 @@ jobs:
           set -eu
           : "${ANDROID_KEY_SHA256:?Configure the release certificate SHA-256}"
           npm run android:build -- --ci
-          apk="app/android-dist/ky-im-${RELEASE_TAG#v}-android-universal.apk"
+          apk="src-tauri/android-dist/ky-im-${RELEASE_TAG#v}-android-universal.apk"
           python3 scripts/verify-android.py "$apk" "$RELEASE_TAG" --certificate "$ANDROID_KEY_SHA256"
       - uses: actions/upload-artifact@v7
         with:
           name: android-universal
           path: |
-            app/android-dist/*-android-universal.apk
-            app/android-dist/*-android-universal.apk.sha256
+            src-tauri/android-dist/*-android-universal.apk
+            src-tauri/android-dist/*-android-universal.apk.sha256
           if-no-files-found: error
           retention-days: 7
 
@@ -362,22 +363,22 @@ jobs:
           node-version: '22'
       - uses: actions/download-artifact@v8
         with:
-          name: release-dist
-          path: release/dist/
+          name: release-resources
+          path: deploy/release/bin/
       - uses: actions/download-artifact@v8
         with:
           pattern: native-*
           merge-multiple: true
-          path: release/bin/
+          path: deploy/release/bin/
       - uses: actions/download-artifact@v8
         with:
           pattern: desktop-*
           merge-multiple: true
-          path: app/dist/
+          path: src-tauri/dist/
       - uses: actions/download-artifact@v8
         with:
           name: android-universal
-          path: app/android-dist/
+          path: src-tauri/android-dist/
       - name: Package release
         env:
           IMAGE_NAME: ${{ secrets.DOCKERHUB_IMAGE || 'kyteam/ky-im' }}
@@ -398,11 +399,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           archive="artifacts/ky-im-${RELEASE_TAG#v}-bin.tar.gz"
-          apk="app/android-dist/ky-im-${RELEASE_TAG#v}-android-universal.apk"
+          apk="src-tauri/android-dist/ky-im-${RELEASE_TAG#v}-android-universal.apk"
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            gh release upload "$RELEASE_TAG" "$archive" "$archive.sha256" app/dist/* "$apk" "$apk.sha256" --clobber
+            gh release upload "$RELEASE_TAG" "$archive" "$archive.sha256" src-tauri/dist/* "$apk" "$apk.sha256" --clobber
           else
-            gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" app/dist/* "$apk" "$apk.sha256" \
+            gh release create "$RELEASE_TAG" "$archive" "$archive.sha256" src-tauri/dist/* "$apk" "$apk.sha256" \
               --verify-tag --title "ky-im ${RELEASE_TAG#v}" --generate-notes --latest=false
           fi
       - name: Mark release as latest

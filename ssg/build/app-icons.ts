@@ -18,8 +18,8 @@ export function appIcons(): Plugin {
   const maskable = brandSvg
     .replace('rx="15"', 'rx="0"')
     .replace(
-      '<g id="bird">',
-      '<g id="bird" transform="translate(4.8 4.8) scale(.8)">',
+      '<g class="bird"',
+      '<g class="bird" transform="translate(4.8 4.8) scale(.8)"',
     );
   const ready = Promise.all([
     png(brandSvg, 192),

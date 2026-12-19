@@ -22,6 +22,8 @@ test("生产清单、安装图标和浏览器安装检查有效", async ({ page 
     scope: new URL("/", page.url()).href,
     start_url: new URL("/", page.url()).href,
     display: "standalone",
+    theme_color: "#f2f5ff",
+    background_color: "#f8f9ff",
   });
   expect(data.icons).toEqual(
     expect.arrayContaining([
@@ -49,28 +51,28 @@ test("生产清单、安装图标和浏览器安装检查有效", async ({ page 
   ).toEqual([]);
 });
 
-test("切换主题和刷新后，侧栏与标签页保留原版蜂鸟图标", async ({ page }) => {
+test("切换主题和刷新后，侧栏图标随主题变色，标签页图标保持原色", async ({ page }) => {
   await openApp(page);
-  const icon = await readBrandIcon(page);
-  expect(decodeURIComponent(icon)).toContain('color="#4b7296"');
+  const icon = await checkBrandIcons(page);
+  expect(decodeURIComponent(icon)).toContain('color="#4b61ee"');
   for (const theme of THEME_CONFIG.options) {
     await page.getByRole("button", { name: "切换主题", exact: true }).click();
     await page.getByRole("button", { name: theme.name, exact: true }).click();
     await page.getByRole("button", { name: "就用这个", exact: true }).click();
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme.id);
-    expect(await readBrandIcon(page)).toBe(icon);
+    expect(await checkBrandIcons(page)).toBe(icon);
     await capture(page, `pwa-theme-${theme.id}.png`);
   }
   await page.reload();
-  expect(await readBrandIcon(page)).toBe(icon);
+  expect(await checkBrandIcons(page)).toBe(icon);
 });
 
-test("离线可重新打开应用并显示原版蜂鸟图标，信令接口不回退到页面", async ({
+test("离线可重新打开应用并显示主题色蜂鸟图标，信令接口不回退到页面", async ({
   page,
   context,
 }) => {
   await openApp(page);
-  const icon = await readBrandIcon(page);
+  const icon = await checkBrandIcons(page);
   await page.evaluate(() =>
     navigator.serviceWorker.ready.then(() => undefined),
   );
@@ -82,13 +84,15 @@ test("离线可重新打开应用并显示原版蜂鸟图标，信令接口不�
     .toBe(true);
   await context.setOffline(true);
   await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
+  await page.locator(".welcome .courier").evaluate((img: HTMLImageElement) => img.decode());
   await expect(
     page.getByRole("button", { name: "切换主题", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "切换主题", exact: true }).click();
-  await page.getByRole("button", { name: "薄荷手帐", exact: true }).click();
+  await page.getByRole("button", { name: "青柠花园", exact: true }).click();
   await page.getByRole("button", { name: "就用这个", exact: true }).click();
-  expect(await readBrandIcon(page)).toBe(icon);
+  expect(await checkBrandIcons(page)).toBe(icon);
   const assets = await page.evaluate(async () => {
     const cacheNames = await caches.keys();
     const urls = (
@@ -120,12 +124,12 @@ test("离线可重新打开应用并显示原版蜂鸟图标，信令接口不�
   await expect(page.locator(".welcome .delivery")).toBeVisible();
   await page.locator(".welcome .delivery").evaluate((img: HTMLImageElement) => img.decode());
   await page.getByRole("button", { name: "切换主题", exact: true }).click();
-  await page.getByRole("button", { name: "月汐", exact: true }).click();
+  await page.getByRole("button", { name: "星落海湾", exact: true }).click();
   await page.getByRole("button", { name: "就用这个", exact: true }).click();
   await page.reload();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   const artwork = page.locator(".welcome img");
-  await expect(artwork).toHaveCount(3);
+  await expect(artwork).toHaveCount(5);
   await artwork.evaluateAll(images => Promise.all(images.map(image => (image as HTMLImageElement).decode())));
   expect(assets.apiAvailable).toBe(false);
   expect(assets.urls.some((url) => /\/(?:icons\/|favicon\.svg|manifest\.webmanifest)/.test(new URL(url).pathname))).toBe(false);
@@ -135,16 +139,15 @@ test("离线可重新打开应用并显示原版蜂鸟图标，信令接口不�
   await capture(page, "pwa-offline.png");
 });
 
-async function readBrandIcon(page: Page) {
-  const logo = page.locator(".brand-mark img");
+async function checkBrandIcons(page: Page) {
+  const logo = page.locator(".brand-mark svg");
   await expect(logo).toBeVisible();
-  const src = await logo.evaluate(async (img: HTMLImageElement) => {
-    await img.decode();
-    return img.src;
-  });
-  expect(src).toMatch(/^data:image\/svg\+xml,/);
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", src);
-  return src;
+  const primary = await page.locator("html").evaluate(root => getComputedStyle(root).getPropertyValue("--primary").trim());
+  const rgb = primary.match(/[a-f\d]{2}/gi)!.map(hex => parseInt(hex, 16));
+  await expect(logo.locator("rect")).toHaveCSS("fill", `rgb(${rgb.join(", ")})`);
+  const favicon = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect(favicon).toMatch(/^data:image\/svg\+xml,/);
+  return favicon!;
 }
 
 test("首次加载和 PWA 预缓存不再请求独立图标，深链接保留安装根路径", async ({ page, context }) => {

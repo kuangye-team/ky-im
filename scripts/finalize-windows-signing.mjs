@@ -7,7 +7,7 @@ import { desktopEnv, root } from "./desktop-config.mjs";
 import { releaseVersion, writeManifest } from "./desktop-release.mjs";
 
 // Authenticode changes the installer bytes. Sign the returned file again for
-// Tauri before replacing the original installer/signature pair in app/dist.
+// Tauri before replacing the original installer/signature pair in src-tauri/dist.
 export function finalizeWindowsSigning(signedDirectory, output, version, env) {
   version = releaseVersion(version);
   const name = `ky-im-${version}-windows-x64-setup.exe`;
@@ -45,7 +45,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const [signedDirectory] = process.argv.slice(2);
     if (!signedDirectory) throw new Error("Usage: finalize-windows-signing.mjs <signed-directory>");
     const env = desktopEnv();
-    finalizeWindowsSigning(signedDirectory, resolve(root, "app/dist"), env.RELEASE_VERSION || env.RELEASE_TAG, env);
+    finalizeWindowsSigning(signedDirectory, resolve(root, "src-tauri/dist"), env.RELEASE_VERSION || env.RELEASE_TAG, env);
     console.log("Updated Windows installer, updater signature, checksums, and manifest");
   } catch (error) {
     console.error(error.message);

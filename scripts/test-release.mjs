@@ -2,12 +2,12 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const source = resolve(process.argv[2] || fileURLToPath(new URL("../release", import.meta.url)));
+const source = resolve(process.argv[2] || fileURLToPath(new URL("../deploy/release", import.meta.url)));
 const platform = process.platform;
 const testArch = process.env.RELEASE_TEST_ARCH || process.arch;
 const arch = { x64: "amd64", arm64: "arm64" }[testArch];
@@ -24,23 +24,25 @@ const temporary = await mkdtemp(join(tmpdir(), "ky-im-smoke-"));
 const directory = join(temporary, "release with spaces");
 try {
   await mkdir(join(directory, "bin"), { recursive: true });
-  for (const name of [launcher, ".env.example", `bin/${binary}`]) {
+  for (const name of [launcher, ".env.example", `bin/${binary}`, "bin/resources.pak"]) {
     await copyFile(join(source, name), join(directory, name));
   }
-  await cp(join(source, "dist"), join(directory, "dist"), { recursive: true });
+  await assert.rejects(readFile(join(source, "dist/index.html")), { code: "ENOENT" });
   const example = (await readFile(join(directory, ".env.example"), "utf8"))
     .replace(/^BIND_ADDR=.*$/m, "BIND_ADDR=127.0.0.1:0");
   await writeFile(join(directory, ".env.example"), example);
 
-  for (const firstRun of [true, false]) {
+  for (const mode of ["first launch", "legacy default", "custom pack"]) {
+    const firstRun = mode === "first launch";
     // A second launch must preserve custom settings, CRLF, spaces and empty values.
     const expectedEnv = firstRun ? example : example
       .replace(/^MAX_ROOMS=.*$/m, "MAX_ROOMS=2")
-      .replace(/^STATIC_DIR=.*$/m, "STATIC_DIR=./assets with spaces")
+      .replace(/^STATIC_DIR=.*$/m, mode === "legacy default" ? "STATIC_DIR=./dist" : "STATIC_DIR=./assets with spaces.pak")
       .replace(/\r?\n/g, "\r\n");
     if (!firstRun) {
-      await cp(join(directory, "dist"), join(directory, "assets with spaces"), { recursive: true });
-      await rm(join(directory, "dist"), { recursive: true });
+      if (mode === "custom pack") {
+        await rename(join(directory, "bin/resources.pak"), join(directory, "assets with spaces.pak"));
+      }
       await writeFile(join(directory, ".env"), expectedEnv);
     }
     const script = join(directory, launcher);
@@ -74,10 +76,19 @@ try {
       assert.match(html, /<html/);
       const asset = /src="(\/assets\/[^" ]+\.js)"/.exec(html)?.[1];
       assert(asset, "Built frontend JavaScript is linked");
-      await (await get(asset)).arrayBuffer();
+      const scriptResponse = await get(asset);
+      assert.match(scriptResponse.headers.get("content-type"), /javascript/);
+      const scriptBytes = new Uint8Array(await scriptResponse.arrayBuffer());
+      const partial = await fetch(url + asset, { headers: { Range: "bytes=0-9" } });
+      assert.equal(partial.status, 206);
+      assert.deepEqual(new Uint8Array(await partial.arrayBuffer()), scriptBytes.slice(0, 10));
+      assert.equal((await fetch(url + asset, { method: "HEAD" })).headers.get("content-length"), String(scriptBytes.length));
+      assert.equal((await fetch(url + "/manifest.json")).status, 404);
+      assert.equal((await fetch(url + "/assets/missing.js")).status, 404);
+      assert.match((await get("/sw.js")).headers.get("content-type"), /javascript/);
       assert((await (await get("/licenses/index.json")).json()).entries.length > 0);
       assert.equal(await readFile(join(directory, ".env"), "utf8"), expectedEnv);
-      console.log(`Verified ${binary}: ${firstRun ? "first launch" : "existing configuration"}`);
+      console.log(`Verified ${binary}: ${mode}`);
     } finally {
       if (child.pid && child.exitCode === null) {
         const exited = once(child, "exit");

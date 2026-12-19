@@ -36,17 +36,17 @@ flowchart LR
 
 | 场景 | 入口 |
 | --- | --- |
-| 安装或更新 Android 客户端 | 首次安装可从发布页下载 `ky-im-<version>-android-universal.apk`。安装后可在「我的 → 关于蜂鸟」检查更新，选择在应用内下载或用浏览器下载。 |
+| 安装或更新 Android 客户端 | 首次安装可从发布页下载 `ky-im-<version>-android-universal.apk`。在「我的 → 关于蜂鸟」下载更新后，点「查看下载文件」，再点安装包完成更新。也可用浏览器下载。 |
 | 安装桌面客户端 | 在 [GitHub Releases](https://github.com/kuangye-team/ky-im/releases) 下载 macOS 通用安装包或 Windows x64 安装包。 |
 | 自行托管网页与 API | 从同一发布页下载并解压 `ky-im-<version>-bin.tar.gz`，在解压后的 `release/` 目录运行对应平台的 `start_linux.sh`、`start_mac.sh` 或 `start_win.bat`。 |
-| 用 Docker 部署 | 按下方命令启动[预构建镜像](docker/compose.yml)。如需定制镜像，完成源码环境准备后，在仓库根目录运行 `npm run compose`。 |
+| 用 Docker 部署 | 按下方命令启动[预构建镜像](deploy/docker/compose.yml)。如需定制镜像，完成源码环境准备后，在仓库根目录运行 `npm run compose`。 |
 | 从源码构建原生服务 | 完成源码环境准备后，运行 `npm run build`，再用 `npm run preview:api` 同时提供网页与 API。 |
 | 部署到 Cloudflare | 网页由 Workers Static Assets 托管，信令服务使用 Durable Objects。[Worker 部署配置](docs/option.zh.md#cloudflare-workers) |
 
 使用预构建镜像时，从仓库根目录执行以下命令，然后访问 <http://localhost:8080>。
 
 ```sh
-cd docker
+cd deploy/docker
 cp -n .env.example .env
 docker compose pull
 docker compose up -d

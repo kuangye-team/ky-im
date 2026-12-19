@@ -13,8 +13,8 @@ node_modules/
 target/
 /ssg/dist/
 /api/build/
-/release/bin/
-/release/dist/
+/deploy/release/bin/
+/deploy/release/dist/
 /artifacts/
 *.tsbuildinfo
 
@@ -42,10 +42,10 @@ __pycache__/
 
 # Desktop generated output
 /ssg/desktop-dist/
-/app/dist/
-/app/android-dist/
-/app/gen/*
-!/app/gen/android/
+/src-tauri/dist/
+/src-tauri/android-dist/
+/src-tauri/gen/*
+!/src-tauri/gen/android/
 /ssg/android-dist/
 *.keystore
 *.jks

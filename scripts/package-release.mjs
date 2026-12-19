@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { createArchive, packResources } from "./pack-resources.mjs";
+import { existsSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { chmod, copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -16,13 +17,14 @@ const binaries = [
   "server_linux_arm64",
   "server_windows_amd64.exe",
 ];
-const source = resolve(process.argv[3] || join(root, "release"));
+const deploy = join(root, "deploy");
+const source = resolve(process.argv[3] || join(deploy, "release"));
 const output = resolve(process.argv[4] || join(root, "artifacts"));
-// Fail before writing an archive if any platform or essential frontend file is missing.
+// CI shares a single pack between all platforms. Also accept a local web build.
+const packed = existsSync(join(source, "bin/resources.pak"));
 for (const path of [
   ...binaries.map((name) => `bin/${name}`),
-  "dist/index.html",
-  "dist/licenses/index.json",
+  ...(packed ? ["bin/resources.pak"] : ["dist/index.html", "dist/licenses/index.json"]),
 ]) {
   const info = await stat(join(source, path));
   if (!info.isFile() || !info.size) throw new Error(`Missing or empty release input: ${path}`);
@@ -40,10 +42,10 @@ try {
     "release/start_win.bat",
     "release/start_linux.sh",
     "release/start_mac.sh",
-    "LICENSE",
   ]) {
-    await copyFile(join(root, path), join(staging, path));
+    await copyFile(join(deploy, path), join(staging, path));
   }
+  await copyFile(join(root, "LICENSE"), join(staging, "LICENSE"));
   for (const name of binaries) {
     const destination = join(staging, "release/bin", name);
     await copyFile(join(source, "bin", name), destination);
@@ -55,7 +57,9 @@ try {
   // Always ship a cmd.exe-compatible batch file, regardless of the packaging host.
   const batch = join(staging, "release/start_win.bat");
   await writeFile(batch, (await readFile(batch, "utf8")).replace(/\r?\n/g, "\r\n"));
-  await cp(join(source, "dist"), join(staging, "release/dist"), { recursive: true });
+  const resources = join(staging, "release/bin/resources.pak");
+  if (packed) await copyFile(join(source, "bin/resources.pak"), resources);
+  else await packResources(join(source, "dist"), resources, version);
 
   const imageName = process.env.IMAGE_NAME || "kyteam/ky-im";
   if (!/^[a-z0-9][a-z0-9._/-]*$/.test(imageName)) {
@@ -69,10 +73,7 @@ try {
   await mkdir(output, { recursive: true });
   const filename = `ky-im-${version}-bin.tar.gz`;
   const archive = join(output, filename);
-  execFileSync("tar", ["-czf", archive, "-C", staging, "docker", "release", "LICENSE"], {
-    env: { ...process.env, COPYFILE_DISABLE: "1" },
-    stdio: "inherit",
-  });
+  createArchive(archive, staging, ["docker", "release", "LICENSE"]);
   const digest = createHash("sha256").update(await readFile(archive)).digest("hex");
   await writeFile(`${archive}.sha256`, `${digest}  ${filename}\n`);
   console.log(`Created ${archive} and SHA-256 checksum`);

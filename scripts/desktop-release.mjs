@@ -10,7 +10,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { desktopEnv, httpsUrl, root } from "./desktop-config.mjs";
 
-const { productName } = JSON.parse(readFileSync(resolve(root, "app/tauri.conf.json"), "utf8"));
+const { productName } = JSON.parse(readFileSync(resolve(root, "src-tauri/tauri.conf.json"), "utf8"));
 
 export function releaseVersion(value) {
   const version = /^v?((?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*))$/.exec(value || "")?.[1];
@@ -125,8 +125,8 @@ export function writeManifest(directory, version, env, complete = true, target) 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     const env = desktopEnv();
-    writeManifest(resolve(root, "app/dist"), env.RELEASE_VERSION || JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version, env);
-    console.log("Generated app/dist/latest.json for macOS universal and Windows x64");
+    writeManifest(resolve(root, "src-tauri/dist"), env.RELEASE_VERSION || JSON.parse(readFileSync(resolve(root, "package.json"), "utf8")).version, env);
+    console.log("Generated src-tauri/dist/latest.json for macOS universal and Windows x64");
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

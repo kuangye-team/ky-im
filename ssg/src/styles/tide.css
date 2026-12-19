@@ -4,54 +4,90 @@
   --focus-ring: var(--primary);
   --warning: #ffcd83;
   --danger: #ff9c9c;
-  --button-fill: linear-gradient(110deg, #96cbff, #a6b9ff);
-  --sent-fill: linear-gradient(108deg, #355f9f, #485da4);
+  --button-fill: var(--primary);
+  --sent-fill: #385d9b;
   --sent-text: #f9fbff;
   --received-fill: #1e2d48;
 }
 
-/* The same transparent layers frame the welcome screen and sit behind the chat. */
-.tide-scene {
-  position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none;
-}
-.tide-stars, .tide-coast {
-  position: absolute; left: 0; bottom: 0; width: 100%; height: 100%;
-}
-.tide-stars { object-fit: cover; }
-.tide-coast { height: 20%; filter: saturate(.82) brightness(.98); }
-.welcome .tide-coast { height: min(20cqh, 25cqw); }
+/* The picker shows this same night sky even when a light theme is selected. */
 .preview-tide, [data-theme="tide"] .welcome, .phone-messages:has(> .tide-scene) {
   position: relative; isolation: isolate;
   background:
-    radial-gradient(ellipse 54% 47% at 49% 34%, #3653979c, transparent 80%),
-    radial-gradient(ellipse 78% 32% at 50% 97%, #ae829b80, transparent 78%),
-    linear-gradient(177deg, #0e1831 3%, #172b51 56%, #2c497e 80%, #7184c3);
+    radial-gradient(circle at 1px 1px, #d2e6ff24 1px, transparent 1.2px) center / 22px 22px,
+    radial-gradient(ellipse 54% 25% at 33% 93%, #82dfff73, transparent),
+    linear-gradient(175deg, #101b37 1%, #213565 48%, #394e87 77%, #638ec2 100%);
 }
-.preview-tide .tide-coast { height: 26%; }
-.preview-tide .courier, [data-theme="tide"] :is(.welcome, .phone-empty) .courier {
-  filter: drop-shadow(0 4px 20px #abc7ff26);
+.tide-scene {
+  position: absolute; inset: 0; overflow: hidden; z-index: -1; pointer-events: none;
 }
-[data-theme="tide"] .welcome-main { padding-bottom: min(19cqh, 24cqw); }
-[data-theme="tide"] .welcome-main .courier { width: min(36cqw, 30cqh, 310px); }
-[data-theme="tide"] .welcome h2 {
-  font-size: clamp(26px, 4.3cqw, 34px); letter-spacing: .055em; color: #f2f5ff;
+.tide-scene img { position: absolute; }
+.tide-stars { inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .68; filter: grayscale(1); }
+.tide-coast { width: 103%; left: -1.5%; bottom: -1.5%; filter: drop-shadow(0 -2px 4px #0a153540); }
+.welcome .tide-coast { max-height: 32cqh; }
+.preview-tide .tide-coast { height: 34%; bottom: -3%; filter: none; }
+.preview-tide .tide-stars { object-fit: fill; }
+.tide-stamp, .tide-planet, .preview-tide .courier, [data-theme="tide"] :is(.welcome, .phone-empty) .courier {
+  filter: drop-shadow(0 2px 1px #0e183944) drop-shadow(0 7px 8px #0b153235);
 }
-[data-theme="tide"] .welcome p { color: #cbdcf8; margin-top: 12px; }
-[data-theme="tide"] .welcome-buttons { gap: 16px; }
+.welcome .tide-stamp { width: min(10cqw, 12cqh, 117px); left: 9%; top: 30%; }
+.welcome .tide-planet { width: min(15cqw, 13cqh, 128px); right: 8%; top: 20%; }
+:is(.welcome, .phone-messages) .tide-scene::before {
+  content: ""; position: absolute; inset: 0; opacity: .09;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='196' height='196'%3E%3Cfilter id='t'%3E%3CfeTurbulence baseFrequency='.8' numOctaves='3' seed='16' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23t)' d='M0 0h196v196H0z'/%3E%3C/svg%3E");
+}
+[data-theme="tide"] .welcome-main { padding-bottom: min(20cqh, 22cqw); }
+[data-theme="tide"] .welcome-main .courier {
+  width: min(45cqw, 39cqh, 370px); margin-bottom: clamp(17px, 3.4cqh, 33px);
+}
+[data-theme="tide"] :is(.welcome, .phone-empty) h2 {
+  letter-spacing: .045em; font-weight: 650; line-height: 1.4; color: #f3f8ff;
+}
+[data-theme="tide"] .welcome h2 { font-size: clamp(25px, 4.1cqw, 34px); }
+[data-theme="tide"] .welcome p { color: #d4e4fb; margin-top: 12px; }
+[data-theme="tide"] .welcome-buttons { gap: 16px; margin-top: clamp(18px, 3.5cqh, 32px); }
+[data-theme="tide"] .welcome-buttons .primary-button, [data-theme="tide"] .phone-messages .phone-primary {
+  border-radius: 99px; box-shadow: 0 3px 0 #6397cb;
+}
 [data-theme="tide"] .welcome-buttons .text-button {
-  padding-inline: 20px; color: #dfebff; background: #abcaff0e; border: 1px solid #adcfff44;
+  padding-inline: 20px; color: #eef6ff; font-weight: 600; background: #304a7b;
+  border: 1px solid #769aca; box-shadow: 0 3px 0 #16284e;
 }
-[data-theme="tide"] .welcome-buttons .text-button:hover { background: #abcaff22; }
-[data-theme="tide"] .welcome-buttons .primary-button { box-shadow: 0 5px 24px #6baaff21; }
-[data-theme="tide"] .phone-messages .tide-coast { height: min(23vw, 13%); }
-[data-theme="tide"] .phone-empty p { color: var(--text-secondary); }
+[data-theme="tide"] .welcome-buttons .text-button:hover { background: #395888; }
+[data-theme="tide"] .top-actions.over-welcome .client-access-button { border-color: #617daa; }
+@container welcome (max-width: 505px) {
+  .welcome .tide-planet { right: 5%; }
+  .welcome .tide-stamp { left: 6%; }
+  [data-theme="tide"] .welcome-buttons { gap: 10px; }
+  [data-theme="tide"] .welcome-buttons button { padding-inline: 12px; }
+}
+@container welcome (max-height: 610px) {
+  .welcome .tide-coast { max-height: 27cqh; }
+  [data-theme="tide"] .welcome-main .courier { width: min(46cqw, 32cqh); margin-bottom: 14px; }
+  [data-theme="tide"] .welcome h2 { font-size: 26px; }
+  [data-theme="tide"] .welcome p { margin-top: 8px; }
+}
+[data-theme="tide"] .welcome-compact .welcome-main { padding: 8px 12px 18cqh; }
+
+.phone-messages:has(> .tide-scene) { padding-bottom: min(23vw, 17dvh); overflow: clip; }
+.phone-messages:has(> .tide-scene) .phone-empty { margin: auto; padding: 26px 0 38px; }
+[data-theme="tide"] .phone-messages .phone-empty .courier {
+  width: min(60vw, 29dvh, 264px); margin-bottom: 16px;
+}
+.phone-messages .tide-coast { left: -3%; width: 106%; bottom: -2vw; }
+.phone-messages .tide-stamp { width: min(12vw, 65px); left: 5%; top: 23%; }
+.phone-messages .tide-planet { width: min(16vw, 76px); right: 5%; top: 15%; }
+@media (max-height: 690px) {
+  .phone-messages:has(> .tide-scene) .phone-empty { padding: 14px 0 22px; }
+  .phone-messages :is(.tide-stamp, .tide-planet) { width: min(11vw, 7dvh); top: 23%; }
+}
 
 [data-theme="tide"] .sidebar {
   background: linear-gradient(172deg, color-mix(in srgb, var(--primary) 4%, var(--header-start)), var(--header-start) 62%);
 }
 [data-theme="tide"] .avatar { background: color-mix(in srgb, var(--avatar-color) 24%, var(--surface)); }
 [data-theme="tide"] .avatar .avatar-art { width: 82%; height: 82%; filter: brightness(.94); }
-[data-theme="tide"] .new-chat { background: var(--chosen); color: var(--primary-hover); }
+[data-theme="tide"] :is(.new-chat, .phone-accent-icon, .phone-client-access) { background: var(--chosen); color: var(--primary-hover); }
 [data-theme="tide"] .top-actions .theme-trigger { color: var(--primary); }
 [data-theme="tide"] .top-actions .client-access-button { border-radius: 99px; }
 [data-theme="tide"] .peer-row.selected { box-shadow: inset 0 0 0 1px #8fb9ff16; }
@@ -63,16 +99,15 @@
 
 [data-theme="tide"] .chat-panel {
   isolation: isolate;
-  background: radial-gradient(ellipse 85% 75% at 65% 110%, #21386599, transparent 96%),
-    linear-gradient(150deg, #0d172b, #111e39);
+  background: radial-gradient(circle at 1px 1px, #cfe5ff14 1px, transparent 1.2px) center / 22px 22px, var(--page);
 }
-.chat-panel .tide-stars { opacity: .23; }
+.chat-panel .tide-stars { opacity: .22; }
 .app-shell .chat-panel .tide-coast {
-  height: min(16%, 18vw); bottom: 73px; opacity: .26;
-  mask-image: linear-gradient(black 40%, transparent 94%);
+  max-height: 23%; bottom: 113px; opacity: .33;
+  mask-image: linear-gradient(black 52%, transparent);
 }
 .phone-shell .chat-panel .tide-coast {
-  left: -22%; width: 126%; height: min(28vw, 16%); bottom: calc(62px + env(safe-area-inset-bottom)); opacity: .48;
+  bottom: calc(60px + env(safe-area-inset-bottom)); opacity: .46;
 }
 [data-theme="tide"] .messages { background: transparent; }
 [data-theme="tide"] .day-divider span { border-radius: 99px; padding: 5px 13px; background: #ffffff0a; }

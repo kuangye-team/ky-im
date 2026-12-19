@@ -42,7 +42,7 @@ async function expectPlaying(media: Locator) {
 }
 
 test("图片预览铺满窗口，支持按钮缩放、鼠标和触屏手势", async ({ page, isMobile, context }) => {
-  const sample = await readFile(new URL("../../../app/icons/128x128@2x.png", import.meta.url));
+  const sample = await readFile(new URL("../../../src-tauri/icons/128x128@2x.png", import.meta.url));
   await page.evaluate(async encoded => {
     const { IndexedDBStorageAdapter } = await import("/src/core/storage.ts");
     const store = new IndexedDBStorageAdapter();
@@ -116,7 +116,7 @@ test("图片预览铺满窗口，支持按钮缩放、鼠标和触屏手势", as
 });
 
 test("存储管理可直接预览图片和按普通文件保存的图片", async ({ page, isMobile }) => {
-  const sample = await readFile(new URL("../../../app/icons/128x128@2x.png", import.meta.url));
+  const sample = await readFile(new URL("../../../src-tauri/icons/128x128@2x.png", import.meta.url));
   await page.evaluate(async encoded => {
     const { IndexedDBStorageAdapter } = await import("/src/core/storage.ts");
     const store = new IndexedDBStorageAdapter();
@@ -221,7 +221,7 @@ test("音视频点一次在消息内播放，切换聊天时关闭播放器和�
   await expect(log.getByRole("button", { name: /^(打开|打开方式)$/ })).toHaveCount(0);
 });
 
-test("共享文件和存储管理里的播放操作会在对应文件下开始播放", async ({ page, isMobile }) => {
+test("共享文件在文件下播放，存储管理从文件行和菜单打开音视频弹窗", async ({ page, isMobile }) => {
   const shared = await openContact(page);
   await shared.getByRole("button", { name: "更多文件操作 午后.OGG" }).click();
   await page.getByRole("menuitem", { name: "播放", exact: true }).click();
@@ -235,23 +235,28 @@ test("共享文件和存储管理里的播放操作会在对应文件下开始�
   } else {
     await page.getByRole("button", { name: "存储管理", exact: true }).click();
   }
-  const row = page.getByRole("listitem").filter({ hasText: "色彩样片.webm" });
-  await page.getByRole("button", { name: "播放 午后.OGG" }).click();
-  await expectPlaying(page.locator("audio"));
-  await row.getByRole("button", { name: "播放 色彩样片.webm" }).click();
-  await expectPlaying(row.locator("video"));
-  await expect(page.locator("audio")).toHaveCount(0);
-  const collapse = row.getByRole("button", { name: "收起播放器 色彩样片.webm" });
-  await expect(collapse).toHaveAttribute("aria-expanded", "true");
-  await expectNoHorizontalOverflow(page);
-  await capture(page, "storage-inline-video.png");
-  await collapse.click();
-  await expect(row.locator("video")).toHaveCount(0);
-  await row.getByRole("button", { name: "更多文件操作 色彩样片.webm" }).click();
-  await page.getByRole("menuitem", { name: "播放", exact: true }).click();
-  await expectPlaying(row.locator("video"));
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await row.getByRole("button", { name: "更多文件操作 色彩样片.webm" }).click();
-  await page.getByRole("menuitem", { name: "收起播放器" }).click();
-  await expect(row.locator("video")).toHaveCount(0);
+  const list = page.getByRole("list", { name: "文件列表" });
+  for (const [name, kind] of [["午后.OGG", "audio"], ["色彩样片.webm", "video"]]) {
+    const play = list.getByRole("button", { name: "播放 " + name });
+    await expect(play).toHaveAttribute("aria-haspopup", "dialog");
+    await play.click();
+    const dialog = page.getByRole("dialog", { name });
+    const media = dialog.locator(kind);
+    await expectPlaying(media);
+    await expect(page.locator(".large-files-list audio, .large-files-list video")).toHaveCount(0);
+    await expectNoHorizontalOverflow(page);
+    await capture(page, "storage-dialog-" + kind + ".png");
+    const original = await media.elementHandle();
+    if (isMobile) await page.goBack();
+    else await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(await original!.evaluate(el => (el as HTMLMediaElement).paused && !el.hasAttribute("src"))).toBe(true);
+
+    await list.getByRole("button", { name: "更多文件操作 " + name }).click();
+    await page.getByRole("menuitem", { name: "播放", exact: true }).click();
+    await expectPlaying(media);
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(list).toBeVisible();
+  }
 });

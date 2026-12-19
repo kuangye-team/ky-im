@@ -16,10 +16,10 @@ try {
     throw new Error("Use desktop.mjs dev or build");
   const env = {
     ...rustCacheEnv(desktopEnv()),
-    TAURI_APP_PATH: resolve(root, "app"),
+    TAURI_APP_PATH: resolve(root, "src-tauri"),
     TAURI_FRONTEND_PATH: root,
   };
-  // Cargo runs from app/, while the collector runs from the repository root.
+  // Cargo runs from src-tauri/, while the collector runs from the repository root.
   env.CARGO_TARGET_DIR = resolve(root, env.CARGO_TARGET_DIR || "temp/cache/cargo");
   for (const key of [
     "APPLE_ID",
@@ -85,13 +85,13 @@ try {
     const targetDir = resolve(root, env.CARGO_TARGET_DIR || "temp/cache/cargo");
     const names = collectArtifacts(
       resolve(targetDir, target, "release/bundle"),
-      resolve(root, "app/dist"),
+      resolve(root, "src-tauri/dist"),
       target,
       version,
     );
-    writeManifest(resolve(root, "app/dist"), version, env, false, target);
+    writeManifest(resolve(root, "src-tauri/dist"), version, env, false, target);
     console.log(
-      `Desktop artifacts: ${names.map((name) => `app/dist/${name}`).join(", ")}`,
+      `Desktop artifacts: ${names.map((name) => `src-tauri/dist/${name}`).join(", ")}`,
     );
   }
 } catch (error) {

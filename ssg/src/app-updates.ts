@@ -2,9 +2,12 @@ import { isDesktop } from "./core/network/settings";
 import type { ChatEngine } from "./core";
 import { saveChatDrafts } from "./drafts";
 import * as desktop from "./desktop-updates";
+import { startAndroidUpdates } from "./android-updates";
 import * as web from "./pwa";
 
-export const { startAppUpdates, getAppUpdate, subscribeAppUpdate, dismissAppUpdate, applyAppUpdate } =
+export const startAppUpdates = import.meta.env.VITE_ANDROID ? startAndroidUpdates
+  : isDesktop() ? desktop.startAppUpdates : web.startAppUpdates;
+export const { getAppUpdate, subscribeAppUpdate, dismissAppUpdate, applyAppUpdate } =
   isDesktop() ? desktop : web;
 
 export function beforeAppUpdate(engine: ChatEngine): string | null {

@@ -1,13 +1,39 @@
 /** Shared by the first paint script, the app and installation icons. */
 export const THEME_CONFIG = {
   storageKey: "hummingbird.theme",
-  defaultTheme: "sky",
+  defaultTheme: "paper",
   options: [
+    {
+      id: "paper",
+      previous: [],
+      name: "晴空信使",
+      description: "晴空万里，微风正好",
+      scheme: "light",
+      colors: {
+        "--primary": "#4b61ee",
+        "--primary-hover": "#3d50d5",
+        "--primary-end": "#7185f5",
+        "--header-start": "#f2f5ff",
+        "--header-end": "#e7ecff",
+        "--page": "#f8f9ff",
+        "--surface": "#ffffff",
+        "--surface-soft": "#f4f6ff",
+        "--surface-muted": "#eff2fe",
+        "--text": "#252d54",
+        "--text-secondary": "#444d74",
+        "--muted": "#626c86",
+        "--line": "#e4e9f5",
+        "--border": "#dce2ef",
+        "--chosen": "#dee5ff",
+        "--selected": "#e7ecff",
+        "--green": "#229b73",
+      },
+    },
     {
       id: "sky",
       previous: ["sunset", "night"],
-      name: "晴海",
-      description: "雾蓝海岸，绘本信使",
+      name: "海上灯塔",
+      description: "碧海白帆，潮声悠远",
       scheme: "light",
       colors: {
         "--primary": "#4b7296",
@@ -32,8 +58,8 @@ export const THEME_CONFIG = {
     {
       id: "mint",
       previous: ["forest"],
-      name: "薄荷手帐",
-      description: "薄荷绿，手绘贴纸",
+      name: "青柠花园",
+      description: "薄荷新绿，淡淡花香",
       scheme: "light",
       colors: {
         "--primary": "#32785e",
@@ -58,13 +84,13 @@ export const THEME_CONFIG = {
     {
       id: "tide",
       previous: [],
-      name: "月汐",
-      description: "月光海湾，星夜信使",
+      name: "星落海湾",
+      description: "冰蓝夜色，星光如水",
       scheme: "dark",
       colors: {
-        "--primary": "#91bfff",
-        "--primary-hover": "#acd1ff",
-        "--primary-end": "#a9c3ff",
+        "--primary": "#a4d9ff",
+        "--primary-hover": "#c1e6ff",
+        "--primary-end": "#b4d4ff",
         "--header-start": "#0d1425",
         "--header-end": "#131e33",
         "--page": "#0d162b",

@@ -9,6 +9,12 @@ import {
   setProfile,
 } from "../browser/helpers";
 const screenshots = resolve(import.meta.dirname, "../../../temp/screenshot");
+function chatMessage(page: Page, text: string) {
+  return page
+    .getByRole("log", { name: "聊天消息记录", exact: true })
+    .getByText(text, { exact: true });
+}
+
 async function enableRelay(page: Page) {
   await page.goto("/settings");
   const relay = page.getByRole("checkbox", {
@@ -113,7 +119,7 @@ test("libp2p 多传输可发送文字和文件，隧道保持加密和有界", a
     await openPeer(b, "中转发送端");
     await sendText(a, "优先通过直连发送");
     await expect(
-      b.getByText("优先通过直连发送", { exact: true }),
+      chatMessage(b, "优先通过直连发送"),
     ).toBeVisible();
 
     // With no TURN servers, relay-only ICE prevents a direct WebRTC channel.
@@ -132,10 +138,10 @@ test("libp2p 多传输可发送文字和文件，隧道保持加密和有界", a
     await openPeer(b, "中转发送端");
     await sendText(a, "直连失败后的中转消息");
     await expect(
-      b.getByText("直连失败后的中转消息", { exact: true }),
+      chatMessage(b, "直连失败后的中转消息"),
     ).toBeVisible({ timeout: 20_000 });
     await sendText(b, "中转回复");
-    await expect(a.getByText("中转回复", { exact: true })).toBeVisible();
+    await expect(chatMessage(a, "中转回复")).toBeVisible();
     await enableAutoAcceptFiles(b);
     const payload = Buffer.alloc(5 * 1024 * 1024 + 17);
     for (let i = 0; i < payload.length; i++) payload[i] = i % 251;

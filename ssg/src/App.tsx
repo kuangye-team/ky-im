@@ -64,34 +64,8 @@ import { ChatPanel } from "./components/ChatPanel";
 import { InviteModal } from "./components/InviteModal";
 import { ProfileForm, ProfileModal } from "./components/ProfileModal";
 import { RuntimeLogsPage } from "./components/RuntimeLogs";
+import { pageNames, type View } from "./pages";
 
-type View =
-  | "chat"
-  | "me"
-  | "profile"
-  | "contact"
-  | "files"
-  | "logs"
-  | "nearby"
-  | "history"
-  | "storage"
-  | "settings"
-  | "licenses"
-  | "privacy";
-const pageNames: Record<View, string> = {
-  chat: "聊天消息",
-  me: "我的",
-  profile: "个人资料",
-  contact: "联系人资料",
-  files: "聊天文件",
-  logs: "运行日志",
-  nearby: "在线设备",
-  history: "聊天记录",
-  storage: "存储管理",
-  settings: "系统设置",
-  licenses: "开源许可",
-  privacy: "隐私协议",
-};
 const phonePageNames = { ...pageNames, chat: "消息", nearby: "设备", storage: "存储空间", settings: "连接设置" };
 function currentView(pathname: string): View {
   const path = pathname.replace(/^\/|\/$/g, "");

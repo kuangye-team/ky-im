@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { Uint8ArrayReader, Uint8ArrayWriter, ZipReader, ZipWriter } from "@zip.js/zip.js";
 import { normalizePath, type Plugin } from "vite";
 import { AVATAR_FILES } from "../src/config";
-import { THEME_CONFIG } from "../src/theme-config";
+import { THEME_CONFIG, type ThemeId } from "../src/theme-config";
 
 const root = fileURLToPath(new URL("../src/assets/themes/", import.meta.url));
+const avatarSources: Partial<Record<ThemeId, ThemeId>> = { paper: "mint", tide: "sky" };
 
 export async function buildThemePack(directory: string, avatarDirectory?: string) {
   // Sorted names and a fixed ZIP timestamp keep unchanged packs cacheable across builds.
@@ -70,7 +71,8 @@ export function themePacks(): Plugin {
         const directory = join(root, id);
         // Vite already watches src in dev and treats extra watch files as imports.
         if (!dev) this.addWatchFile(directory);
-        const { bytes, files } = await buildThemePack(directory, id === "tide" ? join(root, "sky") : undefined);
+        const avatars = avatarSources[id];
+        const { bytes, files } = await buildThemePack(directory, avatars && join(root, avatars));
         const name = `${id}.zip`;
         let url: string;
         if (dev) {

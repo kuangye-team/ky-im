@@ -11,11 +11,11 @@ For a source checkout, copy `.env.json.example` to `.env.json` once. Edit the se
 | Local development | `local.api`, `local.ssg` | `api/.env.local`, `ssg/.env.local` for the API and Vite dev server |
 | Native server and production website | `production.api`, `production.ssg` | `api/.env.production` for the native build and preview, `ssg/.env.production` for the web build |
 | Docker built from source | `compose.root`, `compose.api`, `compose.ssg` | Root `.env` combines the host port and registry with frontend build arguments. `api/.env.compose` configures the running server. Initialization also writes `ssg/.env.compose`. |
-| Desktop | `desktop.app`, `desktop.ssg` | `app/.env` configures packaging, `ssg/.env.desktop` configures the frontend. Desktop commands refresh these files and process environment values take precedence. |
+| Desktop | `desktop.app`, `desktop.ssg` | `src-tauri/.env` configures packaging, `ssg/.env.desktop` configures the frontend. Desktop commands refresh these files and process environment values take precedence. |
 | Android | `android.app`, `production.ssg` | Android commands read the version, signing and frontend settings directly. Non-empty environment variables take precedence. |
 | Cloudflare | `wrangler.api`, `wrangler.ssg` | `api/wrangler.jsonc` supplies Worker runtime variables. The frontend build reads `vars` from `ssg/wrangler.jsonc` in Cloudflare mode. |
 
-For a **prebuilt Docker image**, copy `docker/.env.example` to `docker/.env` and reapply changes with `docker compose up -d` from `docker/`. For an **extracted server package**, the startup script creates `release/.env` on first launch. Use literal `KEY=value` lines without quotes, `export`, or inline comments, then restart the service. Both files are maintained independently of `npm run init`. [Docker template](../docker/.env.example) · [Server package template](../release/.env.example)
+For a **prebuilt Docker image**, copy `deploy/docker/.env.example` to `deploy/docker/.env` and reapply changes with `docker compose up -d` from `deploy/docker/`. For an **extracted server package**, the startup script creates `release/.env` on first launch. Use literal `KEY=value` lines without quotes, `export`, or inline comments, then restart the service. Both files are maintained independently of `npm run init`. [Docker template](../deploy/docker/.env.example) · [Server package template](../deploy/release/.env.example)
 
 ## Signaling service
 
@@ -24,7 +24,7 @@ The native service reads these settings at startup. The table gives values from 
 | Option | Value and effect |
 | --- | --- |
 | `BIND_ADDR` | Native HTTP and WebSocket listener. The local and production source examples use `127.0.0.1:8080`. Containers and server packages use `0.0.0.0:8080`. |
-| `STATIC_DIR` | Website assets, relative to the service's working directory or an absolute path. The source example uses `../ssg/dist` when started from `api/`, Docker uses `/app/static`, and the server package uses `./dist`. |
+| `STATIC_DIR` | Website directory or `.pak` file, relative to the working directory or absolute. Source builds use `../ssg/dist`, Docker uses `/app/resources.pak`, and release launchers use `./bin/resources.pak` even for the previous default `./dist`. The server checks the version and each file’s SHA-256 at startup and serves the site from memory. Upgrade the server and pack together. |
 | `CORS_ORIGINS` | Comma-separated exact origins, without paths or trailing slashes. For separate hosting, add the website origin (e.g. `https://chat.example.com`). The templates include the desktop WebView origins. |
 | `API_AUTH` | Optional full authorization value, such as `Bearer your-key`. Empty allows access without a key. The combined example contains a demonstration key. Replace or clear it before deployment. With a key set, clients authenticate in the first WebSocket message and requests to `/api/health/details` require the header. The website and `/api/health` remain public. |
 | `TRUST_PROXY_HEADERS` | Enables source-IP discovery grouping behind a reverse proxy. Source examples set it to `true`. Prebuilt Docker and server package templates use `false`. Enable only behind a controlled proxy that restricts direct access and strips or replaces forwarded IP headers, including `Forwarded`. Workers use the IP supplied by Cloudflare. |
@@ -32,7 +32,7 @@ The native service reads these settings at startup. The table gives values from 
 | `MAX_CONNECTIONS` | Native connection limit, including sockets awaiting registration. Range 2–4096. Source and server package examples use 4096. On Workers this is a global health warning threshold. |
 | `MAX_ROOMS` | Native discovery group limit. Range 1–256. Source and server package examples use 256. On Workers this is a global health warning threshold. |
 | `MAX_PEERS_PER_ROOM` | Device limit for each discovery room and number group. Default 128, native range 2–512. Workers admit at most 128 per group. |
-| `LATEST_JSON_URL` | Upstream desktop release manifest served at `/api/latest`. Defaults to the project's `releases/latest/download/latest.json` on GitHub. |
+| `LATEST_JSON_URL` | Upstream client release manifest served at `/api/latest`. Defaults to the project's `releases/latest/download/latest.json` on GitHub. |
 
 For a public native deployment, serve HTTPS and forward `/api` to the service, including WebSocket upgrades on `/api/ws`. For example, if the website is at `https://chat.example.com` and the API at `https://signal.example.com`, set the client's `VITE_SIGNAL_URL` to `wss://signal.example.com/api/ws` and include `https://chat.example.com` in the API's `CORS_ORIGINS`.
 
@@ -73,11 +73,11 @@ All sizes below are in bytes. Local disk reads, file payloads, and WebRTC messag
 | Option | Where to set it | Meaning |
 | --- | --- | --- |
 | `RELEASE_VERSION` | Build environment, or the build's API, frontend, or desktop section | Application release embedded in the web app, desktop app, and API. Local builds default to `0.1.0`. Source Docker builds use `compose.ssg.RELEASE_VERSION` for both build stages. Set it in the Rust build environment when compiling the Worker API. |
-| `SERVER_PORT` | `compose.root` or `docker/.env` | Host port mapped to container port 8080. Defaults to 8080. |
+| `SERVER_PORT` | `compose.root` or `deploy/docker/.env` | Host port mapped to container port 8080. Defaults to 8080. |
 | `NPM_REGISTRY` | `compose.root` | npm registry used to build the image. Defaults to `https://registry.npmjs.org/`. |
-| `IMAGE_NAME`, `IMAGE_TAG` | `docker/.env` | Prebuilt image repository and tag. The repository template uses `kyteam/ky-im:latest`. Packaged templates pin the release tag. |
+| `IMAGE_NAME`, `IMAGE_TAG` | `deploy/docker/.env` | Prebuilt image repository and tag. The repository template uses `kyteam/ky-im:latest`. Packaged templates pin the release tag. |
 
-The prebuilt image serves the frontend and signaling at the same origin. To distribute different frontend defaults, set `compose.ssg`, generate the notices with `npm run prepare`, and rebuild with `npm run compose`. When testing locally with OrbStack, run `npm run init` and `docker --context orbstack compose up -d --build` from the repository root. [Source Compose file](../compose.yml) · [Image Compose file](../docker/compose.yml)
+The prebuilt image serves the frontend and signaling at the same origin. To distribute different frontend defaults, set `compose.ssg`, generate the notices with `npm run prepare`, and rebuild with `npm run compose`. When testing locally with OrbStack, run `npm run init` and `docker --context orbstack compose up -d --build` from the repository root. [Source Compose file](../compose.yml) · [Image Compose file](../deploy/docker/compose.yml)
 
 ## Cloudflare Workers
 
@@ -96,7 +96,7 @@ Use `npm run deploy:api` or `npm run deploy:ssg` to deploy separately. Redeploy 
 
 ## Desktop packaging
 
-Set packaging values in `desktop.app` or in the build process environment. Keep private keys and passwords outside version control. Frontend defaults for the installer belong in `desktop.ssg`. [Desktop template](../app/.env.example)
+Set packaging values in `desktop.app` or in the build process environment. Keep private keys and passwords outside version control. Frontend defaults for the installer belong in `desktop.ssg`. [Desktop template](../src-tauri/.env.example)
 
 | Option | Purpose |
 | --- | --- |
@@ -109,7 +109,7 @@ Set packaging values in `desktop.app` or in the build process environment. Keep 
 | `APPLE_SIGNING_IDENTITY` | macOS code-signing identity. OS signing and updater signing use separate keys. |
 | `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID` | Apple account, app-specific password, and team for macOS notarization. |
 
-For a universal macOS installer, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` first. On macOS or Windows, run `npm run desktop:build` to write installers, signed update artifacts, checksums, and the update manifest to `app/dist/`.
+For a universal macOS installer, run `rustup target add aarch64-apple-darwin x86_64-apple-darwin` first. On macOS or Windows, run `npm run desktop:build` to write installers, signed update artifacts, checksums, and the update manifest to `src-tauri/dist/`.
 
 For GitHub Actions desktop releases, use the repository's **Settings → Secrets and variables → Actions**. The workflow passes repository settings into the build, independently of your local files. [Release workflow](../.github/workflows/release.yml)
 

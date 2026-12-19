@@ -51,7 +51,9 @@ it("continues syncing themes after a native caption update fails", async () => {
   await syncDesktopTheme(THEME_CONFIG.options[0]);
   await syncDesktopTheme(THEME_CONFIG.options[1]);
   expect(log).toHaveBeenCalledWith("Could not update the window theme", error);
-  expect(native.invoke).toHaveBeenLastCalledWith("set_title_bar_color", { color: "#f7f5ef" });
+  expect(native.invoke).toHaveBeenLastCalledWith("set_title_bar_color", {
+    color: THEME_CONFIG.options[1].colors["--header-start"],
+  });
 });
 
 it("leaves browser themes independent of native window APIs", async () => {

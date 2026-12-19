@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { ChatSnapshot, Profile } from "../core/types";
 import { deviceLabel } from "../core/profile";
 import { useTheme } from "../theme";
-import { ThemeCourier, ThemeImage, TideScene } from "./ThemeImage";
+import { SkyClouds, ThemeCourier, ThemeImage, TideScene } from "./ThemeImage";
 import { Avatar, peerName } from "./Avatar";
 import { OwnNumber } from "./OwnNumber";
 
@@ -23,10 +23,9 @@ export function Welcome({ snap, peers, onInvite, onNearby, onNumber, onOpen, onN
   const { id } = useTheme();
   const mint = id === "mint";
   return <section className={compact ? "welcome welcome-compact" : "welcome"}>
-    {id === "tide" && <TideScene />}
+    {id === "tide" && <TideScene decorated={!compact} />}
     {id === "sky" && !compact && <div className="coastal-scene" aria-hidden="true">
-      <ThemeImage className="cloud west" theme="sky" name="west" />
-      <ThemeImage className="cloud east" theme="sky" name="east" />
+      <SkyClouds />
       <ThemeImage className="coast" theme="sky" name="coast" />
     </div>}
     <div className="welcome-main">

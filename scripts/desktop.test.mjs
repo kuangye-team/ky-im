@@ -24,8 +24,8 @@ import {
 
 function envFixture() {
   const directory = mkdtempSync(join(tmpdir(), "hummingbird-env-"));
-  for (const app of ["app", "api", "ssg"]) mkdirSync(join(directory, app));
-  for (const file of [".env.example", "app/.env.example", "api/.env.example", "ssg/.env.example",
+  for (const app of ["src-tauri", "api", "ssg"]) mkdirSync(join(directory, app));
+  for (const file of [".env.example", "src-tauri/.env.example", "api/.env.example", "ssg/.env.example",
     "api/wrangler.jsonc.example", "ssg/wrangler.jsonc.example"])
     writeFileSync(join(directory, file), readFileSync(join(projectRoot, file)));
   const config = JSON.parse(readFileSync(join(projectRoot, ".env.json.example"), "utf8"));
@@ -37,7 +37,7 @@ test("central configuration covers template variables and generates desktop env 
   try {
     const templateKeys = (file) => [...readFileSync(join(directory, file), "utf8")
       .matchAll(/^(?:#\s*)?([A-Z][A-Z0-9_]*)=/gm)].map((match) => match[1]);
-    for (const key of templateKeys("app/.env.example"))
+    for (const key of templateKeys("src-tauri/.env.example"))
       assert.ok(Object.hasOwn(config.desktop.app, key), `desktop.app is missing ${key}`);
     for (const mode of ["local", "production", "compose"]) {
       for (const key of templateKeys("api/.env.example"))
@@ -60,7 +60,7 @@ test("central configuration covers template variables and generates desktop env 
       config[mode].ssg.VITE_API_LATEST = `https://cdn.example.com/${mode}/latest.json`;
     writeFileSync(join(directory, ".env.json"), JSON.stringify(config));
     const outputs = initEnv(directory);
-    assert.ok(outputs.includes("app/.env"));
+    assert.ok(outputs.includes("src-tauri/.env"));
     assert.ok(outputs.includes("ssg/.env.desktop"));
     const env = desktopEnv(directory, { TAURI_UPDATER_PUBLIC_KEY: "process-public-key" });
     assert.equal(env.TAURI_UPDATER_PUBLIC_KEY, "process-public-key");
@@ -99,7 +99,7 @@ test("desktop commands support signing through CI env without a config file", ()
   try {
     const signing = { TAURI_UPDATER_PUBLIC_KEY: "public", TAURI_SIGNING_PRIVATE_KEY: "private" };
     assert.equal(updaterConfig(desktopEnv(directory, signing), true).bundle.createUpdaterArtifacts, true);
-    assert.equal(existsSync(join(directory, "app/.env")), false);
+    assert.equal(existsSync(join(directory, "src-tauri/.env")), false);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

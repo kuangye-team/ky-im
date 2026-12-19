@@ -115,6 +115,12 @@
   }
 }
 html[lang="en"] .brand { font-size: 17px; letter-spacing: 0; gap: 6px; }
+@container sidebar (max-width: 194px) {
+  html[lang="en"] .brand { font-size: 15px; }
+}
+@container sidebar (max-width: 100px) {
+  html[lang="en"] .main-nav button { font-size: 11px; padding-inline: 0; }
+}
 html[lang="en"] .welcome h2 { letter-spacing: 0; }
 html[lang="en"] .contact-field-label {
   flex: 0 1 auto;

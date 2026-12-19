@@ -8,7 +8,8 @@ import { deviceLabel } from "../core/profile";
 import { storageUsage } from "../core/storage/usage";
 import { ConversationRows } from "./ConversationRows";
 import { useTheme } from "../theme";
-import { ThemeCourier, ThemeImage, TideScene } from "./ThemeImage";
+import { SkyClouds, ThemeCourier, ThemeImage, TideScene } from "./ThemeImage";
+import { AndroidUpdateBadge } from "./AndroidVersion";
 import { Avatar, peerName } from "./Avatar";
 import { OwnNumber } from "./OwnNumber";
 import { ThemeSelector } from "./ThemeSelector";
@@ -31,7 +32,11 @@ export function PhoneTabs({ path, unread }: { path: string; unread: number }) {
   return <nav className="phone-tabs" aria-label={t("主导航")}>
     {destinations.map(({ path: to, label, Icon }, index) =>
       <Link key={to} to={to} replace aria-current={path === to ? "page" : undefined}>
-        <span>{mint ? <ThemeImage theme="mint" name={["message", "devices", "cats"][index]} /> : <Icon size={22} />}{to === "/" && unread > 0 && <b aria-label={t("{{count}} 条未读", { count: unread })}>{unread > 99 ? "99+" : unread}</b>}</span>
+        <span>
+          {mint ? <ThemeImage theme="mint" name={["message", "devices", "cats"][index]} /> : <Icon size={22} />}
+          {import.meta.env.VITE_ANDROID && to === "/me" && <AndroidUpdateBadge />}
+          {to === "/" && unread > 0 && <b aria-label={t("{{count}} 条未读", { count: unread })}>{unread > 99 ? "99+" : unread}</b>}
+        </span>
         {t(label)}
       </Link>)}
   </nav>;
@@ -67,7 +72,8 @@ export function PhoneMessages({ tabs, peers, hasPeers, engine, snap, open, filte
   const { id } = useTheme();
   const query = filter.trim().toLowerCase();
   return <section className="phone-page phone-messages">
-    {id === "tide" && !hasPeers && <TideScene />}
+    {id === "sky" && !hasPeers && <SkyClouds />}
+    {id === "tide" && !hasPeers && <TideScene decorated />}
     <InviteHeader title={t("消息")} onInvite={onInvite} onNotice={onNotice} />
     <ConnectionNotice engine={engine} snap={snap} />
     {hasPeers && <label className="phone-search"><Search size={18} /><input type="search" value={filter} placeholder={t("搜索联系人")} aria-label={t("搜索联系人")} onChange={e => setFilter(e.target.value)} /></label>}
@@ -80,6 +86,7 @@ export function PhoneMessages({ tabs, peers, hasPeers, engine, snap, open, filte
       <p>{t(query ? "试试备注、名字或设备名称" : "找到另一台设备，就能聊天和传文件。")}</p>
       {!query && <Link className="phone-primary" to="/nearby">{t("找设备")}<ArrowRight size={17} /></Link>}
     </div>}
+    {id === "paper" && peers.length > 0 && <ThemeImage className="phone-courier" theme={id} name="courier" />}
     {id === "sky" && <ThemeImage className="phone-coast" theme="sky" name="coast" />}
   </section>;
 }
@@ -128,7 +135,7 @@ export function PhoneMe({ engine, snap, about, notice }: PageProps & {
     </div>
     <h2 className="phone-group-title">{t("帮助与关于")}</h2>
     <div className="phone-group">
-      <button onClick={about}><Info />{t("关于蜂鸟")}<ChevronRight /></button>
+      <button onClick={about}><Info />{t("关于蜂鸟")}{import.meta.env.VITE_ANDROID && <AndroidUpdateBadge showVersion />}<ChevronRight /></button>
       <Link to="/privacy" state={{ parent: "/me" }}><ShieldCheck />{t("隐私协议")}<ChevronRight /></Link>
       <Link to="/licenses" state={{ parent: "/me" }}><CircleHelp />{t("开源许可")}<ChevronRight /></Link>
     </div>

@@ -122,7 +122,7 @@ export function initEnv(root = ROOT, { desktopOnly = false } = {}) {
     files.push([output, renderEnv(read(template), values, excluded)]);
   };
 
-  env("app/.env.example", "app/.env", section(config, "desktop.app"));
+  env("src-tauri/.env.example", "src-tauri/.env", section(config, "desktop.app"));
   env("ssg/.env.example", "ssg/.env.desktop", section(config, "desktop.ssg"), new Set(["WEB_PORT"]));
 
   if (!desktopOnly) {

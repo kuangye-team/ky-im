@@ -26,9 +26,12 @@ test("手机资料页、聊天操作、设备列表和聊天输入均可使用�
     const inviteButton = page.getByRole("button", { name: "邀请朋友", exact: true });
     const clientButton = page.getByRole("button", { name: "打开客户端", exact: true });
     await expect(clientButton).toHaveText("");
-    const iconBackground = await inviteButton.evaluate(button => getComputedStyle(button).backgroundColor);
-    await expect(clientButton).toHaveCSS("background-color", iconBackground);
-    expect(iconBackground).not.toBe("rgba(0, 0, 0, 0)");
+    await expect(page.locator("html")).toHaveAttribute("data-theme", "paper");
+    await expect(page.locator(".phone-empty .courier")).toBeVisible();
+    await expect(page.locator(".phone-courier")).toHaveCount(0);
+    await expect(inviteButton).toHaveCSS("background-color", "rgb(75, 97, 238)");
+    await expect(clientButton).toHaveCSS("color", "rgb(75, 97, 238)");
+    await expect(clientButton).not.toHaveCSS("background-color", "rgb(75, 97, 238)");
     expect((await clientButton.boundingBox())!.x).toBeLessThan((await inviteButton.boundingBox())!.x);
     await expect(inviteButton).toHaveText("");
     await inviteButton.click();
@@ -105,6 +108,8 @@ test("手机资料页、聊天操作、设备列表和聊天输入均可使用�
     await page.getByRole("link", { name: "消息", exact: true }).click();
     const discovered = page.getByRole("button", { name: `与 ${name} 聊天`, exact: true });
     await expect(discovered).toBeVisible();
+    await expect(page.locator(".phone-courier")).toBeVisible();
+    await expect(page.locator(".phone-empty")).toHaveCount(0);
     await expect(discovered.locator("time")).toHaveCount(0);
     await capture(page, "mobile-messages-discovery.png");
     await openPeer(page, name);
@@ -246,9 +251,9 @@ test("消息与设备页隐藏主题入口，我的偏好值靠右对齐", async
   await expect(theme).toHaveCount(0);
   await page.getByRole("link", { name: "我的", exact: true }).click();
   await theme.click();
-  await page.getByRole("button", { name: "薄荷手帐", exact: true }).click();
+  await page.getByRole("button", { name: "青柠花园", exact: true }).click();
   await page.getByRole("button", { name: "就用这个" }).click();
-  await expect(theme.locator("span")).toHaveText("薄荷手帐");
+  await expect(theme.locator("span")).toHaveText("青柠花园");
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 });
     const values = await page.locator(".phone-group button > span").evaluateAll(items =>
@@ -260,13 +265,33 @@ test("消息与设备页隐藏主题入口，我的偏好值靠右对齐", async
   }
 });
 
-test("手机从我的页面选择月汐后，重新打开消息页仍显示夜景", async ({ page }) => {
+test("手机保留海上灯塔的同色入口和海岸插画", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => localStorage.setItem("hummingbird.theme", "sky"));
+  await page.goto("/");
+  const invite = page.getByRole("button", { name: "邀请朋友", exact: true });
+  const client = page.getByRole("button", { name: "打开客户端", exact: true });
+  const background = await invite.evaluate(button => getComputedStyle(button).backgroundColor);
+  await expect(client).toHaveCSS("background-color", background);
+  expect(background).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(page.locator(".phone-messages .cloud")).toHaveCount(2);
+  await expect(page.locator(".phone-empty .courier")).toBeVisible();
+  for (const viewport of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator(".phone-coast")).toBeInViewport();
+    await expect(page.locator(".phone-primary")).toBeInViewport({ ratio: 1 });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `theme-sky-phone-${viewport.width}.png`);
+  }
+});
+
+test("手机从我的页面选择星落海湾后，重新打开消息页仍显示夜景", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto("/me");
   await page.getByRole("button", { name: "切换主题" }).click();
-  await page.getByRole("button", { name: "月汐", exact: true }).click();
+  await page.getByRole("button", { name: "星落海湾", exact: true }).click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("status")).toHaveText("正在使用 月汐");
+  await expect(dialog.getByRole("status")).toHaveText("正在使用 星落海湾");
   await expectNoHorizontalOverflow(page);
   await capture(page, "theme-tide-phone-picker.png");
   await dialog.getByRole("button", { name: "就用这个" }).click();
@@ -275,10 +300,18 @@ test("手机从我的页面选择月汐后，重新打开消息页仍显示夜�
   await page.reload();
   await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
   await expect(page.locator(".phone-empty .courier")).toBeVisible();
-  await expect(page.locator(".phone-messages .tide-coast")).toBeVisible();
   await expect(page.locator(".phone-coast")).toHaveCount(0);
-  await expectNoHorizontalOverflow(page);
-  await capture(page, "theme-tide-phone-empty.png");
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await expect(page.locator(".phone-messages .tide-coast")).toBeInViewport();
+    await expect(page.locator(".phone-messages .tide-stamp")).toBeInViewport({ ratio: 1 });
+    await expect(page.locator(".phone-messages .tide-planet")).toBeInViewport({ ratio: 1 });
+    const findDevice = page.getByRole("link", { name: "找设备" });
+    await expect(findDevice).toBeInViewport({ ratio: 1 });
+    await findDevice.click({ trial: true });
+    await expectNoHorizontalOverflow(page);
+    await capture(page, `theme-tide-phone-${viewport.width}.png`);
+  }
 });
 
 test("我的各二级页面使用居中标题和图标返回键", async ({ page }) => {

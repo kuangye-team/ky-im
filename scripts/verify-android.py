@@ -22,8 +22,9 @@ def verify(apk, version, tools, expected_certificate):
             raise ValueError(f"Unexpected Android manifest, expected {field}")
 
     permissions = set(re.findall(r"uses-permission: name='([^']+)'", badging))
-    if "android.permission.REQUEST_INSTALL_PACKAGES" not in permissions or "android.permission.INSTALL_PACKAGES" in permissions:
-        raise ValueError("Expected user-confirmed installation permissions")
+    forbidden = permissions & {"android.permission.REQUEST_INSTALL_PACKAGES", "android.permission.INSTALL_PACKAGES"}
+    if forbidden:
+        raise ValueError(f"APK must not request installation permissions: {sorted(forbidden)}")
 
     with zipfile.ZipFile(apk) as archive:
         libs = [entry for entry in archive.namelist() if entry.startswith("lib/") and entry.endswith(".so")]

@@ -22,6 +22,12 @@ subtle = "2.6"
 libp2p-identity = { version = "=0.2.12", features = ["ed25519", "peerid"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+flate2 = "1"
+tar = { version = "0.4", default-features = false }
+sha2 = "0.10"
+mime_guess = "2"
+percent-encoding = "2"
+http-range-header = "0.4"
 reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 uuid = { version = "1", features = ["v4"] }
@@ -37,7 +43,6 @@ js-sys = "0.3"
 wasm-bindgen = "0.2"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
-sha2 = "0.10"
 futures-util = "0.3"
 tokio-tungstenite = "0.29"
 

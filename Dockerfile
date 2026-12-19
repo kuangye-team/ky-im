@@ -24,6 +24,7 @@ COPY ssg/package*.json ./
 RUN --mount=type=cache,id=ky-im-npm,target=/root/.npm,sharing=locked \
     npm config set registry "${NPM_REGISTRY}" && npm ci --prefer-offline --verbose
 COPY ssg/ ./
+COPY scripts/pack-resources.mjs /build/scripts/
 COPY shared/ /build/shared/
 ARG RELEASE_VERSION=0.1.0
 ENV RELEASE_VERSION=$RELEASE_VERSION
@@ -51,15 +52,15 @@ ARG VITE_RTC_FILE_CHUNK_SIZE=262144
 ENV VITE_RTC_FILE_CHUNK_SIZE=$VITE_RTC_FILE_CHUNK_SIZE
 ARG VITE_STORAGE_CHUNK_SIZE=2097152
 ENV VITE_ROOM=$VITE_ROOM VITE_SIGNAL_URL=$VITE_SIGNAL_URL VITE_API_AUTH=$VITE_API_AUTH VITE_STORAGE_CHUNK_SIZE=$VITE_STORAGE_CHUNK_SIZE
-RUN npm run build
+RUN npm run build && node ../scripts/pack-resources.mjs dist /build/resources.pak
 
 FROM debian:bookworm-slim
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY --from=backend /build/server /app/server
-COPY --from=frontend /build/ssg/dist /app/static
-ENV BIND_ADDR=0.0.0.0:8080 STATIC_DIR=/app/static
+COPY --from=frontend /build/resources.pak /app/resources.pak
+ENV BIND_ADDR=0.0.0.0:8080 STATIC_DIR=/app/resources.pak
 RUN chown -R 1000:1000 /app
 USER 1000:1000
 EXPOSE 8080

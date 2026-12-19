@@ -15,7 +15,7 @@
     "test:pwa": "playwright test --config tests/config/playwright.pwa.config.ts",
     "test:e2e": "npm run test:browser && npm run test:relay && npm run test:pwa",
     "test:relay": "playwright test --config tests/config/playwright.relay.config.ts",
-    "test:p2p": "node ../scripts/rust.mjs build --manifest-path ../app/Cargo.toml --example p2p-harness --locked && playwright test --config tests/config/playwright.p2p.config.ts"
+    "test:p2p": "node ../scripts/rust.mjs build --manifest-path ../src-tauri/Cargo.toml --example p2p-harness --locked && playwright test --config tests/config/playwright.p2p.config.ts"
   },
   "dependencies": {
     "@chainsafe/libp2p-noise": "17.0.0",

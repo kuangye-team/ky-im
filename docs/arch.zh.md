@@ -50,8 +50,8 @@ flowchart TB
 | `TransferService` | 接受 `engine.transfers` 命令，管理接收许可、文件夹条目顺序、取消、续传协商与最终回执。 |
 | `BrowserTransferBackend` | 在浏览器读取文件、分块并按发送窗口写入协议流。接收附件流式写入 OPFS，记录保存在 IndexedDB。 |
 | `NativeTransferBackend` | 通过 `FileTaskExecutor` 提交文件来源及任务命令，将原生任务的汇总进度交给 WebView。 |
-| Rust 文件任务与存储 | [文件任务](../app/src/p2p/files.rs)持有源句柄，控制预读、分块、接收顺序与续传偏移。[存储服务](../app/src/storage)负责托管路径、写入提交、取消清理与历史附件读取。 |
-| Rust 网络 | [网络模块](../app/src/p2p/network.rs)处理中心 WebSocket 与中转流控。系统 WebView 与网页共用 [WebRTC 实现](../ssg/src/core/network/libp2p/bridge.ts)，处理 SDP、ICE 和 DataChannel。Rust 可通过已认证的桌面连接交换 SDP。[传输模块](../app/src/p2p/transport.rs)用有界字节管道接入同一个 Swarm。 |
+| Rust 文件任务与存储 | [文件任务](../src-tauri/src/p2p/files.rs)持有源句柄，控制预读、分块、接收顺序与续传偏移。[存储服务](../src-tauri/src/storage)负责托管路径、写入提交、取消清理与历史附件读取。 |
+| Rust 网络 | [网络模块](../src-tauri/src/p2p/network.rs)处理中心 WebSocket 与中转流控。系统 WebView 与网页共用 [WebRTC 实现](../ssg/src/core/network/libp2p/bridge.ts)，处理 SDP、ICE 和 DataChannel。Rust 可通过已认证的桌面连接交换 SDP。[传输模块](../src-tauri/src/p2p/transport.rs)用有界字节管道接入同一个 Swarm。 |
 
 桌面普通磁盘文件由原生选择器或拖放授权，历史附件通过托管标识读取。WebRTC 文件块通过有界二进制 IPC 交给 WebView，TCP、QUIC 与 WebTransport 文件块直接走 Rust 网络。剪贴板等 WebView 生成的内容先分块暂存，再交给原生任务。并发发送大文件时，各任务共享系统调度策略，最后一个活跃任务暂停或结束时释放。
 

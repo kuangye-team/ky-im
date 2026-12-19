@@ -7,9 +7,9 @@ import { initEnv } from "./init-env.mjs";
 export const root = fileURLToPath(new URL("../", import.meta.url));
 export function desktopEnv(projectRoot = root, processEnv = process.env) {
   initEnv(projectRoot, { desktopOnly: true });
-  const path = resolve(projectRoot, "app/.env");
+  const path = resolve(projectRoot, "src-tauri/.env");
   return {
-    ...parseEnv(readFileSync(resolve(projectRoot, "app/.env.example"), "utf8")),
+    ...parseEnv(readFileSync(resolve(projectRoot, "src-tauri/.env.example"), "utf8")),
     ...(existsSync(path) ? parseEnv(readFileSync(path, "utf8")) : {}),
     ...processEnv,
   };

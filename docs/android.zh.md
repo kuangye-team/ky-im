@@ -7,7 +7,7 @@
 | 手机上的操作 | 数据与连接 |
 | --- | --- |
 | 发起聊天或邀请朋友 | 「消息」显示联系人的在线状态。点联系人即可聊天，点「消息」或「设备」右上角的「＋」即可邀请朋友。弹窗里的复制按钮在蜂鸟号旁。「设备」也可以输入蜂鸟号查找朋友。 |
-| 更新应用 | 在「我的 → 关于蜂鸟」检查更新。选择「在应用内下载」会将安装包存到应用缓存，核对版本、包名和签名后显示「选择安装器」。由你选择安装器，再确认或取消安装。也可以选「用浏览器下载」。 |
+| 更新应用 | 在「我的 → 关于蜂鸟」选择「在应用内下载」。蜂鸟先在缓存中核对包名、版本和签名，再保存到系统「下载」目录。Android 7–9 需要存储授权。点「查看下载文件」，在系统下载列表中点对应文件安装。也可用浏览器下载。 |
 | 发送文件夹 | 通过系统选择器授权，分批枚举子项，保留相对路径和空目录。支持定位的文件直接读取，管道类型的文件可暂存在应用缓存中供原生传输续读。 |
 | 设置附件保存位置 | 在手机的「我的 → 存储空间」选择文件夹。应用保留系统授权。新的接收任务使用这个位置，旧附件的记录仍指向原文档。未选择时使用应用私有空间。 |
 | 重置应用数据 | 点「我的 → 重置数据」并确认。蜂鸟会清除本机的聊天记录和设置，重新生成蜂鸟号。存到自选文件夹的附件会保留。 |
@@ -29,7 +29,7 @@ export NDK_HOME="$ANDROID_HOME/ndk/30.0.16248370"
 npm run android:build -- --debug
 ```
 
-调试包输出到 `app/android-dist/ky-im-<version>-android-universal-debug.apk`。使用 `npm run android:dev` 可连接开发服务器。USB 调试可用 `adb reverse tcp:1420 tcp:1420` 访问前端，用 `adb reverse tcp:8080 tcp:8080` 访问本地信令，并将 `VITE_SIGNAL_URL` 指向 `ws://127.0.0.1:8080/api/ws`。
+调试包输出到 `src-tauri/android-dist/ky-im-<version>-android-universal-debug.apk`。使用 `npm run android:dev` 可连接开发服务器。USB 调试可用 `adb reverse tcp:1420 tcp:1420` 访问前端，用 `adb reverse tcp:8080 tcp:8080` 访问本地信令，并将 `VITE_SIGNAL_URL` 指向 `ws://127.0.0.1:8080/api/ws`。
 
 ## 签名与发布
 
@@ -57,13 +57,14 @@ keytool -genkeypair -keystore "$HOME/.android/ky-im-release.p12" -storetype PKCS
 openssl base64 -A -in "$HOME/.android/ky-im-release.p12" | pbcopy
 ```
 
-正式包输出到 `app/android-dist/ky-im-<version>-android-universal.apk`。发布工作流校验包名、SDK、版本、签名、两套原生库以及 16 KB 对齐后，将 `ky-im-<version>-android-universal.apk` 和 `.sha256` 附到同版本 GitHub Release。[Tauri Android 签名](https://v2.tauri.app/distribute/sign/android/)
+正式包输出到 `src-tauri/android-dist/ky-im-<version>-android-universal.apk`。发布工作流校验包名、SDK、版本、签名、两套原生库以及 16 KB 对齐后，将 `ky-im-<version>-android-universal.apk` 和 `.sha256` 附到同版本 GitHub Release。[Tauri Android 签名](https://v2.tauri.app/distribute/sign/android/)
 
 ## 设备验收
 
 | 项目 | 检查方式 |
 | --- | --- |
 | 安装与升级 | 使用同一 APK 在 API 24 的 32 位设备和现代 arm64 手机上安装，记录 Android、WebView、实际 ABI 和页大小。用递增版本覆盖安装，确认蜂鸟号、历史和目录授权。 |
+| 应用内下载 | 校验失败时下载目录不新增文件。重复下载保留原文件，页面显示新文件名。「查看下载文件」只打开列表。发布检查拒绝声明安装权限的 APK。 |
 | 文字、图片、附件与整夹 | 手机分别与桌面和网页双向收发。样本含嵌套、空目录、重名、大文件。重启后打开旧附件并继续接收。撤销目录授权、拔卡或空间不足时，核对发送端未收到完成回执。 |
 | 后台与熄屏 | 在同一 Wi-Fi 先建立 WSS 和对端会话。按 Home 后在 5、30 分钟分别发送带唯一标记的消息，记录对端物理连接标识、发送端回执和接收端 SQLite 写入。另测已开始的原生及 WebRTC 文件传输，熄屏时核对字节推进、哈希和最终回执。切网、Doze 和进程退出单独记录。 |
 | 包体 | 使用下列脚本校验最终 APK 并生成同目录的 SHA-256 文件。另在 16 KB 页设备上启动并收发消息。 |

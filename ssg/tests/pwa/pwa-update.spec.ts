@@ -94,7 +94,7 @@ test("真实新版就绪后显示顶部提示，点击后刷新到新版，草�
   await capture(page, "update-banner-messages.png");
   await page.getByRole("link", { name: "我的", exact: true }).click();
   await page.getByRole("button", { name: "切换主题", exact: true }).click();
-  await page.getByRole("button", { name: "薄荷手帐", exact: true }).click();
+  await page.getByRole("button", { name: "青柠花园", exact: true }).click();
   await page.getByRole("button", { name: "就用这个", exact: true }).click();
   await page.getByRole("button", { name: "语言", exact: true }).click();
   await page.getByRole("menuitemradio", { name: "English", exact: true }).click();
